@@ -1,69 +1,944 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useCallback, useEffect, useState } from "react";
+import Navbar from "@/components/Navbar";
+import CustomerHero from "@/components/customer/CustomerHero";
+import ServicesCatalog from "@/components/customer/ServicesCatalog";
+import AiDirtAnalyzer, {
+  AnalyzedPackagePayload,
+} from "@/components/customer/AiDirtAnalyzer";
+import SlotBookingSection, {
+  BookingDraft,
+} from "@/components/customer/SlotBookingSection";
+import LiveStatusTracker from "@/components/customer/LiveStatusTracker";
+import UpiCheckoutModal, {
+  CheckoutPayload,
+} from "@/components/customer/UpiCheckoutModal";
+import ContactSection from "@/components/customer/ContactSection";
+import OperationsOverviewBar from "@/components/factory/OperationsOverviewBar";
+import FaceIdAttendance from "@/components/factory/FaceIdAttendance";
+import IntakePhotosReview from "@/components/factory/IntakePhotosReview";
+import FactoryBayWorkflow from "@/components/factory/FactoryBayWorkflow";
+import {
+  ADD_ONS,
+  BayStage,
+  DirtSeverity,
+  INITIAL_INTAKE_REPORTS,
+  INITIAL_JOB_CARDS,
+  INITIAL_STAFF_MEMBERS,
+  IntakeReport,
+  JobCard,
+  NEXT_STAGE_MAP,
+  PaymentStatus,
+  PortalMode,
+  SAMPLE_VEHICLES,
+  SERVICE_TIERS,
+  ServiceTierId,
+  ShiftStatus,
+  StaffMember,
+  TIME_SLOTS,
+  VehicleSize,
+  addonIdsFromNames,
+  buildStageStatusMessage,
+  formatTo12Hour,
+} from "@/data/mockData";
+import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
+
+interface SupabaseBookingRow {
+  id: string;
+  job_code: string;
+  plate: string;
+  vehicle_plate?: string | null;
+  vehicle_name: string;
+  customer_name: string;
+  base_service: ServiceTierId;
+  addons: string[] | null;
+  slot_date: string;
+  slot_time: string;
+  total_amount: number;
+  advance_paid: number;
+  balance_due: number;
+  payment_status: string;
+  stage: string;
+  bay_number: string;
+  technician: string;
+  image_url: string | null;
+  status_message?: string | null;
+  status_updated_at?: string | null;
+  ai_notes: {
+    dirtLevel?: DirtSeverity;
+    issues?: string[];
+    suggestedAddOns?: string[];
+    statusMessage?: string;
+    statusUpdatedAt?: string;
+  } | null;
+  elapsed_minutes: number;
+  created_at?: string;
+}
+
+interface SupabaseAttendanceRow {
+  id: string;
+  employee_id: string | null;
+  employee_name: string;
+  check_in_time: string;
+  assigned_bay: string;
+  status: ShiftStatus;
+  snapshot_url: string | null;
+}
+
+function normalizePaymentStatus(raw?: string): PaymentStatus {
+  if (!raw) return "advance_paid";
+  return raw.toLowerCase() === "paid" || raw.toLowerCase() === "paid_full"
+    ? "Paid"
+    : "advance_paid";
+}
+
+function normalizeStage(raw?: string): BayStage {
+  if (!raw) return "checked_in";
+  if (raw === "washing") return "washing_completed";
+  if (
+    raw === "checked_in" ||
+    raw === "washing_completed" ||
+    raw === "polishing" ||
+    raw === "qc" ||
+    raw === "ready"
+  ) {
+    return raw;
+  }
+  return "checked_in";
+}
+
+function mapBookingRowToJobCard(row: SupabaseBookingRow): JobCard {
+  const addonIds = Array.isArray(row.addons) ? row.addons : [];
+  const stage = normalizeStage(row.stage);
+  const technician = row.technician || "Karthik Subramanian";
+  const plateValue = row.vehicle_plate || row.plate;
+  const updatedAt = formatTo12Hour(
+    row.status_updated_at ||
+      row.ai_notes?.statusUpdatedAt ||
+      (row.created_at ? new Date(row.created_at) : new Date())
+  );
+  const statusMsg =
+    row.status_message ||
+    row.ai_notes?.statusMessage ||
+    buildStageStatusMessage(stage, technician, updatedAt);
+
+  return {
+    id: row.job_code || row.id.slice(0, 8).toUpperCase(),
+    supabaseId: row.id,
+    plate: plateValue,
+    vehicleName: row.vehicle_name,
+    customerName: row.customer_name,
+    bayNumber: row.bay_number || "BAY 01",
+    stage,
+    tierId: row.base_service || "basic",
+    addonIds,
+    technician,
+    elapsedMinutes: row.elapsed_minutes ?? 1,
+    totalInr: row.total_amount,
+    advancePaid: row.advance_paid ?? 1000,
+    balanceDue: row.balance_due ?? Math.max(0, row.total_amount - 1000),
+    paymentStatus: normalizePaymentStatus(row.payment_status),
+    slotLabel: formatTo12Hour(row.slot_time),
+    statusMessage: statusMsg,
+    statusUpdatedAt: updatedAt,
+  };
+}
+
+function mapBookingRowToIntakeReport(row: SupabaseBookingRow): IntakeReport {
+  const ai = row.ai_notes ?? {};
+  const createdLabel = row.created_at
+    ? formatTo12Hour(new Date(row.created_at))
+    : formatTo12Hour(new Date());
+
+  return {
+    id: `INT-${row.job_code || row.id.slice(0, 6)}`,
+    supabaseId: row.id,
+    plate: row.plate,
+    vehicleName: row.vehicle_name,
+    customerName: row.customer_name,
+    imageUrl: row.image_url || "/samples/swift.png",
+    uploadedAt: createdLabel,
+    slotLabel: `${row.slot_date || "Today"} · ${formatTo12Hour(row.slot_time)}`,
+    dirtLevel: ai.dirtLevel || "Moderate",
+    issues:
+      Array.isArray(ai.issues) && ai.issues.length > 0
+        ? ai.issues
+        : ["AI inspection findings synced from customer upload"],
+    suggestedAddOns: Array.isArray(ai.suggestedAddOns)
+      ? ai.suggestedAddOns
+      : [],
+    recommendedTierId: row.base_service || "basic",
+    linkedJobId: row.job_code,
+  };
+}
+
+export default function HomePage() {
+  const [activePortal, setActivePortal] = useState<PortalMode>("customer");
+  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
+
+  // Shared B2B2C Live Operational State
+  const [jobCards, setJobCards] = useState<JobCard[]>(INITIAL_JOB_CARDS);
+  const [intakeReports, setIntakeReports] = useState<IntakeReport[]>(
+    INITIAL_INTAKE_REPORTS
+  );
+  const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF_MEMBERS);
+  const [dailyThroughput, setDailyThroughput] = useState<number>(48);
+  const [revenueTodayInr, setRevenueTodayInr] = useState<number>(34200);
+
+  // Customer Portal Configurator & Booking State
+  const [selectedTierId, setSelectedTierId] = useState<ServiceTierId>("basic");
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([
+    "ceramic-topup",
+  ]);
+  const [vehicleSize, setVehicleSize] = useState<VehicleSize>("hatch_sedan");
+
+  const [bookingDraft, setBookingDraft] = useState<BookingDraft>({
+    customerName: "Vikramaditya Rao",
+    plate: SAMPLE_VEHICLES[0].plate,
+    vehicleName: SAMPLE_VEHICLES[0].name,
+    date: "Today",
+    timeSlot: TIME_SLOTS[4], // 04:00 PM
+    attachedPhotoUrl: SAMPLE_VEHICLES[0].imagePath,
+    dirtLevel: SAMPLE_VEHICLES[0].dirtLevel,
+    issues: SAMPLE_VEHICLES[0].annotations.map((a) => `${a.zone}: ${a.finding}`),
+    suggestedAddOns: addonIdsFromNames(
+      SAMPLE_VEHICLES[0].recommendedAddonIds
+    ).map((id) => ADD_ONS.find((a) => a.id === id)?.name || id),
+  });
+
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutPayload, setCheckoutPayload] =
+    useState<CheckoutPayload | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3800);
+  }, []);
+
+  const upsertBookingRow = useCallback((row: SupabaseBookingRow) => {
+    const mappedJob = mapBookingRowToJobCard(row);
+    const mappedReport = mapBookingRowToIntakeReport(row);
+
+    setJobCards((prev) => {
+      const idx = prev.findIndex(
+        (j) =>
+          (j.supabaseId && j.supabaseId === row.id) || j.id === mappedJob.id
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = mappedJob;
+        return next;
+      }
+      return [mappedJob, ...prev];
+    });
+
+    setIntakeReports((prev) => {
+      const idx = prev.findIndex(
+        (r) =>
+          (r.supabaseId && r.supabaseId === row.id) ||
+          r.linkedJobId === mappedJob.id
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = mappedReport;
+        return next;
+      }
+      return [mappedReport, ...prev];
+    });
+  }, []);
+
+  // Helper to update booking stage + status message in Supabase cleanly
+  const syncBookingStageToSupabase = useCallback(
+    async (
+      target: JobCard,
+      nextStage: BayStage,
+      nextElapsed: number,
+      statusMessage: string,
+      statusUpdatedAt: string,
+      overrideTech?: string,
+      overrideBay?: string
+    ) => {
+      if (!supabase || !isSupabaseConfigured || !target.supabaseId) return;
+
+      const patchPayload: Record<string, unknown> = {
+        stage: nextStage,
+        elapsed_minutes: nextElapsed,
+        status_message: statusMessage,
+        status_updated_at: statusUpdatedAt,
+      };
+      if (overrideTech) patchPayload.technician = overrideTech;
+      if (overrideBay) patchPayload.bay_number = overrideBay;
+
+      const { error } = await supabase
+        .from("bookings")
+        .update(patchPayload)
+        .eq("id", target.supabaseId);
+
+      // Graceful fallback if DB table hasn't had status_message columns added yet
+      if (error) {
+        const fallbackPatch: Record<string, unknown> = {
+          stage: nextStage,
+          elapsed_minutes: nextElapsed,
+          ai_notes: {
+            statusMessage,
+            statusUpdatedAt,
+          },
+        };
+        if (overrideTech) fallbackPatch.technician = overrideTech;
+        if (overrideBay) fallbackPatch.bay_number = overrideBay;
+        await supabase
+          .from("bookings")
+          .update(fallbackPatch)
+          .eq("id", target.supabaseId);
+      }
+    },
+    []
+  );
+
+  // Fetch initial Supabase data & subscribe to Realtime postgres_changes
+  useEffect(() => {
+    if (!supabase || !isSupabaseConfigured) return;
+
+    const client = supabase;
+    let isMounted = true;
+
+    const loadInitialData = async () => {
+      const [{ data: bookingRows }, { data: attendanceRows }] =
+        await Promise.all([
+          client
+            .from("bookings")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          client
+            .from("attendance")
+            .select("*")
+            .order("created_at", { ascending: false }),
+        ]);
+
+      if (!isMounted) return;
+
+      if (bookingRows && bookingRows.length > 0) {
+        const typedBookings = bookingRows as SupabaseBookingRow[];
+        const syncedJobs = typedBookings.map(mapBookingRowToJobCard);
+        const syncedReports = typedBookings.map(mapBookingRowToIntakeReport);
+
+        setJobCards([
+          ...syncedJobs,
+          ...INITIAL_JOB_CARDS.filter(
+            (m) => !syncedJobs.some((s) => s.id === m.id)
+          ),
+        ]);
+        setIntakeReports([
+          ...syncedReports,
+          ...INITIAL_INTAKE_REPORTS.filter(
+            (m) => !syncedReports.some((s) => s.linkedJobId === m.linkedJobId)
+          ),
+        ]);
+      }
+
+      if (attendanceRows && attendanceRows.length > 0) {
+        const typedAttendance = attendanceRows as SupabaseAttendanceRow[];
+        setStaff((prev) =>
+          prev.map((emp) => {
+            const match = typedAttendance.find(
+              (a) => a.employee_id === emp.id || a.employee_name === emp.name
+            );
+            return match
+              ? {
+                  ...emp,
+                  status: match.status,
+                  assignedBay: match.assigned_bay,
+                  checkedInAt: formatTo12Hour(match.check_in_time),
+                  snapshotUrl: match.snapshot_url,
+                }
+              : emp;
+          })
+        );
+      }
+    };
+
+    loadInitialData();
+
+    const channel = client
+      .channel("z3-bookings-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "bookings" },
+        (payload) => {
+          if (
+            payload.eventType === "INSERT" ||
+            payload.eventType === "UPDATE"
+          ) {
+            upsertBookingRow(payload.new as SupabaseBookingRow);
+            if (payload.eventType === "INSERT") {
+              const inserted = payload.new as SupabaseBookingRow;
+              showToast(
+                `Realtime Booking Synced: ${inserted.plate} (${formatTo12Hour(inserted.slot_time)})`
+              );
+            }
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (isMounted) {
+          setRealtimeConnected(status === "SUBSCRIBED");
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      client.removeChannel(channel);
+    };
+  }, [showToast, upsertBookingRow]);
+
+  // Customer Portal Handlers
+  const handleToggleAddon = (addonId: string) => {
+    setSelectedAddonIds((prev) =>
+      prev.includes(addonId)
+        ? prev.filter((id) => id !== addonId)
+        : [...prev, addonId]
+    );
+  };
+
+  const handleBookAnalyzedPackage = (payload: AnalyzedPackagePayload) => {
+    setSelectedTierId(payload.recommendedTierId);
+    setSelectedAddonIds(payload.recommendedAddonIds);
+    setVehicleSize(payload.vehicleSize);
+    setBookingDraft((prev) => ({
+      ...prev,
+      plate: payload.plate,
+      vehicleName: payload.vehicleName,
+      attachedPhotoUrl: payload.imageUrl,
+      dirtLevel: payload.dirtLevel,
+      issues: payload.issues,
+      suggestedAddOns: payload.suggestedAddOns,
+    }));
+    document
+      .getElementById("book-slot")
+      ?.scrollIntoView({ behavior: "smooth" });
+    showToast(
+      `AI Diagnosis attached for ${payload.plate} — pay ₹1,000 advance to lock bay.`
+    );
+  };
+
+  const handleOpenBookingCheckout = () => {
+    const tier =
+      SERVICE_TIERS.find((t) => t.id === selectedTierId) ?? SERVICE_TIERS[0];
+    const slot12 = formatTo12Hour(bookingDraft.timeSlot);
+    setCheckoutPayload({
+      plate: bookingDraft.plate,
+      customerName: bookingDraft.customerName,
+      vehicleName: bookingDraft.vehicleName,
+      tierId: selectedTierId,
+      addonIds: selectedAddonIds,
+      basePriceInr: tier.pricesBySize[vehicleSize],
+      slotLabel: `${bookingDraft.date} · ${slot12}`,
+    });
+    setCheckoutOpen(true);
+  };
+
+  // Insert Booking into Supabase + Sync Customer Booking & Dirt Photo into Factory Portal
+  const handleCustomerPaymentVerified = async (
+    totalAmountInr: number,
+    advancePaidInr: number,
+    balanceDueInr: number
+  ) => {
+    const newJobCode = `JC-${Math.floor(1000 + Math.random() * 8999)}`;
+    const nextBayIndex = Math.min(6, jobCards.length + 1);
+    const assignedBay = `BAY 0${nextBayIndex}`;
+    const defaultTech = "Karthik Subramanian";
+    const slotTime12 = formatTo12Hour(bookingDraft.timeSlot);
+    const now12 = formatTo12Hour(new Date());
+    const initialMsg = buildStageStatusMessage("checked_in", defaultTech, now12);
+    const suggestedAddOnNames = ADD_ONS.filter((a) =>
+      selectedAddonIds.includes(a.id)
+    ).map((a) => a.name);
+
+    let insertedRow: SupabaseBookingRow | null = null;
+
+    if (supabase && isSupabaseConfigured) {
+      const baseInsertPayload = {
+        job_code: newJobCode,
+        plate: bookingDraft.plate,
+        vehicle_name: bookingDraft.vehicleName || "Customer Car",
+        customer_name: bookingDraft.customerName,
+        base_service: selectedTierId,
+        addons: selectedAddonIds,
+        slot_date: bookingDraft.date,
+        slot_time: slotTime12,
+        total_amount: totalAmountInr,
+        advance_paid: advancePaidInr,
+        balance_due: balanceDueInr,
+        payment_status: balanceDueInr === 0 ? "Paid" : "advance_paid",
+        stage: "checked_in",
+        bay_number: assignedBay,
+        technician: defaultTech,
+        image_url: bookingDraft.attachedPhotoUrl,
+        ai_notes: {
+          dirtLevel: bookingDraft.dirtLevel,
+          issues: bookingDraft.issues,
+          suggestedAddOns:
+            bookingDraft.suggestedAddOns.length > 0
+              ? bookingDraft.suggestedAddOns
+              : suggestedAddOnNames,
+          statusMessage: initialMsg,
+          statusUpdatedAt: now12,
+        },
+        elapsed_minutes: 1,
+      };
+
+      const { data, error } = await supabase
+        .from("bookings")
+        .insert({
+          ...baseInsertPayload,
+          vehicle_plate: bookingDraft.plate,
+          status_message: initialMsg,
+          status_updated_at: now12,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        insertedRow = data as SupabaseBookingRow;
+      } else {
+        const retry = await supabase
+          .from("bookings")
+          .insert(baseInsertPayload)
+          .select()
+          .single();
+        if (!retry.error && retry.data) {
+          insertedRow = retry.data as SupabaseBookingRow;
+        }
+      }
+    }
+
+    if (insertedRow) {
+      upsertBookingRow(insertedRow);
+    } else {
+      const fallbackJob: JobCard = {
+        id: newJobCode,
+        plate: bookingDraft.plate,
+        vehicleName: bookingDraft.vehicleName || "Customer Car",
+        customerName: bookingDraft.customerName,
+        bayNumber: assignedBay,
+        stage: "checked_in",
+        tierId: selectedTierId,
+        addonIds: selectedAddonIds,
+        technician: defaultTech,
+        elapsedMinutes: 1,
+        totalInr: totalAmountInr,
+        advancePaid: advancePaidInr,
+        balanceDue: balanceDueInr,
+        paymentStatus: balanceDueInr === 0 ? "Paid" : "advance_paid",
+        slotLabel: slotTime12,
+        statusMessage: initialMsg,
+        statusUpdatedAt: now12,
+      };
+
+      const fallbackReport: IntakeReport = {
+        id: `INT-${newJobCode}`,
+        plate: bookingDraft.plate,
+        vehicleName: bookingDraft.vehicleName || "Customer Car",
+        customerName: bookingDraft.customerName,
+        imageUrl: bookingDraft.attachedPhotoUrl,
+        uploadedAt: now12,
+        slotLabel: `${bookingDraft.date} · ${slotTime12}`,
+        dirtLevel: bookingDraft.dirtLevel,
+        issues: bookingDraft.issues,
+        suggestedAddOns:
+          bookingDraft.suggestedAddOns.length > 0
+            ? bookingDraft.suggestedAddOns
+            : suggestedAddOnNames,
+        recommendedTierId: selectedTierId,
+        linkedJobId: newJobCode,
+      };
+
+      setJobCards((prev) => [fallbackJob, ...prev]);
+      setIntakeReports((prev) => [fallbackReport, ...prev]);
+    }
+
+    setRevenueTodayInr((prev) => prev + advancePaidInr);
+    setDailyThroughput((prev) => prev + 1);
+    showToast(
+      `₹${advancePaidInr.toLocaleString("en-IN")} advance verified for ${bookingDraft.plate} — live tracker active.`
+    );
+  };
+
+  // Space A: Staff Attendance Check-In ONLY (Does NOT modify any car booking or stage)
+  const handleVerifyAttendanceCheckIn = async (payload: {
+    staffId?: string;
+    employeeName: string;
+    role: string;
+    bay: string;
+    checkInTime: string;
+    snapshotUrl: string | null;
+  }) => {
+    const time12 = formatTo12Hour(payload.checkInTime);
+
+    setStaff((prev) => {
+      if (payload.staffId && prev.some((s) => s.id === payload.staffId)) {
+        return prev.map((emp) =>
+          emp.id === payload.staffId
+            ? {
+                ...emp,
+                name: payload.employeeName,
+                role: payload.role,
+                status: "Present",
+                assignedBay: payload.bay,
+                checkedInAt: time12,
+                snapshotUrl: payload.snapshotUrl,
+              }
+            : emp
+        );
+      }
+
+      const initials = payload.employeeName
+        .split(" ")
+        .map((p) => p[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+
+      const customMember: StaffMember = {
+        id: `EMP-${Math.floor(200 + Math.random() * 799)}`,
+        name: payload.employeeName,
+        role: payload.role,
+        initials: initials || "Z3",
+        assignedBay: payload.bay,
+        status: "Present",
+        checkedInAt: time12,
+        faceIdConfidence: 99.4,
+        snapshotUrl: payload.snapshotUrl,
+      };
+      return [customMember, ...prev];
+    });
+
+    if (supabase && isSupabaseConfigured) {
+      await supabase.from("attendance").insert({
+        employee_id: payload.staffId ?? null,
+        employee_name: payload.employeeName,
+        check_in_time: time12,
+        assigned_bay: payload.bay,
+        status: "Present",
+        snapshot_url: payload.snapshotUrl,
+      });
+    }
+
+    showToast(
+      `Attendance verified: ${payload.employeeName} clocked in at ${time12}.`
+    );
+  };
+
+  // Space B: Car Stage Update via Face ID (Updates bookings + pushes Realtime customer update)
+  const handleAdvanceStageWithFaceId = async (payload: {
+    jobId: string;
+    technicianName: string;
+    bay: string;
+    verifiedAt12Hour: string;
+    snapshotUrl: string | null;
+  }) => {
+    const targetJob = jobCards.find((j) => j.id === payload.jobId);
+    if (!targetJob) return;
+
+    const time12 = formatTo12Hour(payload.verifiedAt12Hour);
+    const nextStage = NEXT_STAGE_MAP[targetJob.stage];
+    const nextElapsed = targetJob.elapsedMinutes + 12;
+    const statusMessage = buildStageStatusMessage(
+      nextStage,
+      payload.technicianName,
+      time12
+    );
+
+    setJobCards((prev) =>
+      prev.map((card) =>
+        card.id === targetJob.id
+          ? {
+              ...card,
+              stage: nextStage,
+              bayNumber: payload.bay,
+              technician: payload.technicianName,
+              elapsedMinutes: nextElapsed,
+              statusMessage,
+              statusUpdatedAt: time12,
+            }
+          : card
+      )
+    );
+
+    await syncBookingStageToSupabase(
+      targetJob,
+      nextStage,
+      nextElapsed,
+      statusMessage,
+      time12,
+      payload.technicianName,
+      payload.bay
+    );
+
+    showToast("Face ID Verified — Live status update sent to customer!");
+  };
+
+  const handleUpdateStaffStatus = (staffId: string, status: ShiftStatus) => {
+    setStaff((prev) =>
+      prev.map((emp) =>
+        emp.id === staffId
+          ? {
+              ...emp,
+              status,
+              checkedInAt:
+                status === "Off Shift"
+                  ? null
+                  : emp.checkedInAt ?? formatTo12Hour("09:30"),
+            }
+          : emp
+      )
+    );
+  };
+
+  const handleUpdateStaffBay = (staffId: string, bay: string) => {
+    setStaff((prev) =>
+      prev.map((emp) =>
+        emp.id === staffId ? { ...emp, assignedBay: bay } : emp
+      )
+    );
+  };
+
+  const handleAdvanceJobStage = async (jobId: string) => {
+    const target = jobCards.find((c) => c.id === jobId);
+    if (!target) return;
+    const nextStage = NEXT_STAGE_MAP[target.stage];
+    const nextElapsed = target.elapsedMinutes + 12;
+    const now12 = formatTo12Hour(new Date());
+    const statusMessage = buildStageStatusMessage(
+      nextStage,
+      target.technician,
+      now12
+    );
+
+    setJobCards((prev) =>
+      prev.map((card) =>
+        card.id === jobId
+          ? {
+              ...card,
+              stage: nextStage,
+              elapsedMinutes: nextElapsed,
+              statusMessage,
+              statusUpdatedAt: now12,
+            }
+          : card
+      )
+    );
+
+    await syncBookingStageToSupabase(
+      target,
+      nextStage,
+      nextElapsed,
+      statusMessage,
+      now12
+    );
+  };
+
+  const handleAssignJobBay = async (jobId: string, bayNumber: string) => {
+    const target = jobCards.find((c) => c.id === jobId);
+    setJobCards((prev) =>
+      prev.map((card) => (card.id === jobId ? { ...card, bayNumber } : card))
+    );
+
+    if (supabase && isSupabaseConfigured && target?.supabaseId) {
+      await supabase
+        .from("bookings")
+        .update({ bay_number: bayNumber })
+        .eq("id", target.supabaseId);
+    }
+  };
+
+  const handleAssignJobTechnician = async (
+    jobId: string,
+    technician: string
+  ) => {
+    const target = jobCards.find((c) => c.id === jobId);
+    setJobCards((prev) =>
+      prev.map((card) => (card.id === jobId ? { ...card, technician } : card))
+    );
+
+    if (supabase && isSupabaseConfigured && target?.supabaseId) {
+      await supabase
+        .from("bookings")
+        .update({ technician })
+        .eq("id", target.supabaseId);
+    }
+  };
+
+  const handleCollectBalance = async (jobId: string) => {
+    const target = jobCards.find((c) => c.id === jobId);
+    if (!target) return;
+    const collected = target.balanceDue;
+    const now12 = formatTo12Hour(new Date());
+    const paidMessage = `Final balance settled — Ready for Pickup (${target.technician} at ${now12})`;
+
+    setJobCards((prev) =>
+      prev.map((card) =>
+        card.id === jobId
+          ? {
+              ...card,
+              balanceDue: 0,
+              paymentStatus: "Paid",
+              statusMessage: paidMessage,
+              statusUpdatedAt: now12,
+            }
+          : card
+      )
+    );
+    setRevenueTodayInr((prev) => prev + collected);
+    showToast(
+      `Collected ₹${collected.toLocaleString("en-IN")} final balance for ${target.plate}.`
+    );
+
+    if (supabase && isSupabaseConfigured && target.supabaseId) {
+      const { error } = await supabase
+        .from("bookings")
+        .update({
+          payment_status: "Paid",
+          balance_due: 0,
+          status_message: paidMessage,
+          status_updated_at: now12,
+        })
+        .eq("id", target.supabaseId);
+      if (error) {
+        await supabase
+          .from("bookings")
+          .update({
+            payment_status: "Paid",
+            balance_due: 0,
+          })
+          .eq("id", target.supabaseId);
+      }
+    }
+  };
+
+  const occupiedBays = Math.min(6, jobCards.length);
+  const staffCheckedInCount = staff.filter(
+    (s) => s.status !== "Off Shift"
+  ).length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-[#0B0D10] text-[#F5F5F7]">
+      <Navbar
+        activePortal={activePortal}
+        onSwitchPortal={setActivePortal}
+        intakeQueueCount={intakeReports.length}
+      />
+
+      {activePortal === "customer" ? (
+        <main className="w-full">
+          <CustomerHero />
+          <ServicesCatalog
+            selectedTierId={selectedTierId}
+            onSelectTier={setSelectedTierId}
+            selectedAddonIds={selectedAddonIds}
+            onToggleAddon={handleToggleAddon}
+            vehicleSize={vehicleSize}
+            onChangeVehicleSize={setVehicleSize}
+            onProceedToBooking={() =>
+              document
+                .getElementById("book-slot")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          />
+          <AiDirtAnalyzer onBookPackage={handleBookAnalyzedPackage} />
+          <SlotBookingSection
+            selectedTierId={selectedTierId}
+            selectedAddonIds={selectedAddonIds}
+            vehicleSize={vehicleSize}
+            bookingDraft={bookingDraft}
+            onUpdateDraft={(patch) =>
+              setBookingDraft((prev) => ({ ...prev, ...patch }))
+            }
+            onOpenCheckout={handleOpenBookingCheckout}
+          />
+          <LiveStatusTracker
+            jobCards={jobCards}
+            realtimeConnected={realtimeConnected}
+          />
+          <ContactSection />
+        </main>
+      ) : (
+        <main className="w-full">
+          <OperationsOverviewBar
+            dailyThroughput={dailyThroughput}
+            occupiedBays={occupiedBays}
+            totalBays={6}
+            staffCheckedIn={staffCheckedInCount}
+            totalStaff={staff.length}
+            revenueTodayInr={revenueTodayInr}
+            realtimeConnected={realtimeConnected}
+          />
+          <FaceIdAttendance
+            staff={staff}
+            jobCards={jobCards}
+            onVerifyAttendanceCheckIn={handleVerifyAttendanceCheckIn}
+            onAdvanceStageWithFaceId={handleAdvanceStageWithFaceId}
+            onUpdateStaffStatus={handleUpdateStaffStatus}
+            onUpdateStaffBay={handleUpdateStaffBay}
+          />
+          <IntakePhotosReview reports={intakeReports} />
+          <FactoryBayWorkflow
+            jobCards={jobCards}
+            staff={staff}
+            onAdvanceStage={handleAdvanceJobStage}
+            onAssignBay={handleAssignJobBay}
+            onAssignTechnician={handleAssignJobTechnician}
+            onCollectBalance={handleCollectBalance}
+          />
+        </main>
+      )}
+
+      {/* Footer */}
+      <footer className="border-t border-[#2A2E35] bg-[#0B0D10] py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#94A3B8] sm:flex-row sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <span className="font-display text-base font-bold tracking-[0.18em] text-[#F5F5F7]">
+              Z3 WASH FACTORY
+            </span>
+            <span className="text-[#2A2E35]">|</span>
+            <span className="font-mono text-[11px] text-[#C8A97E]">
+              Z3 CONNECT B2B2C AUTOMOTIVE OS
+            </span>
+          </div>
+          <div className="font-mono text-[11px]">
+            {activePortal === "customer"
+              ? "CUSTOMER PORTAL (B2C) · CHENNAI FLAGSHIP"
+              : "FACTORY PORTAL (B2B) · LIVE OPERATIONS"}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </footer>
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed right-6 bottom-6 z-40 border border-[#C8A97E] bg-[#14171D]/95 px-5 py-3.5 text-xs font-medium text-[#F5F5F7] shadow-2xl backdrop-blur-md">
+          <span className="mr-2 font-mono text-[#C8A97E]">Z3 OS //</span>
+          {toastMessage}
         </div>
-      </main>
+      )}
+
+      {/* Customer Razorpay / UPI Checkout Modal */}
+      <UpiCheckoutModal
+        key={
+          checkoutOpen
+            ? `${checkoutPayload?.plate ?? "checkout"}-${checkoutPayload?.basePriceInr ?? 0}-${checkoutPayload?.slotLabel ?? ""}`
+            : "closed"
+        }
+        isOpen={checkoutOpen}
+        payload={checkoutPayload}
+        onClose={() => setCheckoutOpen(false)}
+        onPaymentVerified={handleCustomerPaymentVerified}
+        onSwitchToFactory={() => {
+          setActivePortal("factory");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
     </div>
   );
 }

@@ -1,0 +1,105 @@
+-- Z3 Wash Factory (by Z3 Connect) — Supabase Schema & Realtime Setup
+-- Run this in Supabase Dashboard -> SQL Editor
+
+-- 1. Bookings Table (Customer Portal -> Factory Portal Real-Time Sync)
+create table if not exists public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  job_code text not null,
+  plate text not null,
+  vehicle_plate text,
+  vehicle_name text not null,
+  customer_name text not null,
+  base_service text not null,
+  addons jsonb not null default '[]'::jsonb,
+  slot_date text not null default 'Today',
+  slot_time text not null,
+  total_amount integer not null,
+  advance_paid integer not null default 1000,
+  balance_due integer not null,
+  payment_status text not null default 'advance_paid',
+  stage text not null default 'checked_in',
+  bay_number text not null default 'BAY 01',
+  technician text not null default 'Karthik Subramanian',
+  image_url text,
+  ai_notes jsonb not null default '{}'::jsonb,
+  status_message text,
+  status_updated_at text,
+  elapsed_minutes integer not null default 1,
+  created_at timestamptz not null default now()
+);
+
+alter table public.bookings add column if not exists vehicle_plate text;
+alter table public.bookings add column if not exists status_message text;
+alter table public.bookings add column if not exists status_updated_at text;
+
+-- 2. Attendance Table (Factory Portal Face ID Employee Check-In)
+create table if not exists public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  employee_id text,
+  employee_name text not null,
+  check_in_time text not null,
+  assigned_bay text not null,
+  status text not null default 'Present',
+  snapshot_url text,
+  created_at timestamptz not null default now()
+);
+
+-- 3. Enable Row Level Security + Demo Prototype Policies
+alter table public.bookings enable row level security;
+alter table public.attendance enable row level security;
+
+drop policy if exists "Allow public read bookings" on public.bookings;
+create policy "Allow public read bookings"
+  on public.bookings for select
+  using (true);
+
+drop policy if exists "Allow public insert bookings" on public.bookings;
+create policy "Allow public insert bookings"
+  on public.bookings for insert
+  with check (true);
+
+drop policy if exists "Allow public update bookings" on public.bookings;
+create policy "Allow public update bookings"
+  on public.bookings for update
+  using (true)
+  with check (true);
+
+drop policy if exists "Allow public read attendance" on public.attendance;
+create policy "Allow public read attendance"
+  on public.attendance for select
+  using (true);
+
+drop policy if exists "Allow public insert attendance" on public.attendance;
+create policy "Allow public insert attendance"
+  on public.attendance for insert
+  with check (true);
+
+drop policy if exists "Allow public update attendance" on public.attendance;
+create policy "Allow public update attendance"
+  on public.attendance for update
+  using (true)
+  with check (true);
+
+-- 4. Public Storage Bucket `car-scans` for dirt photos & Face ID snapshots
+insert into storage.buckets (id, name, public)
+values ('car-scans', 'car-scans', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public read car-scans" on storage.objects;
+create policy "Public read car-scans"
+  on storage.objects for select
+  using (bucket_id = 'car-scans');
+
+drop policy if exists "Public upload car-scans" on storage.objects;
+create policy "Public upload car-scans"
+  on storage.objects for insert
+  with check (bucket_id = 'car-scans');
+
+drop policy if exists "Public update car-scans" on storage.objects;
+create policy "Public update car-scans"
+  on storage.objects for update
+  using (bucket_id = 'car-scans');
+
+-- 5. Enable Realtime Replication for Live Bay & Attendance Updates
+alter publication supabase_realtime add table public.bookings;
+alter publication supabase_realtime add table public.attendance;
