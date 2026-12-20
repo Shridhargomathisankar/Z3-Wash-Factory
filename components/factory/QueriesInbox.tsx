@@ -37,11 +37,11 @@ export default function QueriesInbox({
   return (
     <section
       id="queries-inbox"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-16 pb-24"
+      className="border-t border-[#2A2E35]/80 bg-transparent py-16 pb-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-8 flex flex-col justify-between gap-5 border-b border-[#2A2E35] pb-6 lg:flex-row lg:items-end">
+        <div className="mb-8 flex flex-col justify-between gap-5 border-b border-[#2A2E35]/80 pb-6 lg:flex-row lg:items-end">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
@@ -64,7 +64,7 @@ export default function QueriesInbox({
           </div>
 
           {/* Filter Pills */}
-          <div className="grid grid-cols-4 border border-[#2A2E35] bg-[#14171D] p-1 sm:inline-flex">
+          <div className="grid grid-cols-4 border border-[#2A2E35]/80 bg-[#14171D]/75 p-1 backdrop-blur-md sm:inline-flex">
             {(["All", "New", "Replied", "Resolved"] as const).map((tab) => {
               const active = filter === tab;
               return (
@@ -87,7 +87,7 @@ export default function QueriesInbox({
 
         {/* Queries List */}
         {visibleQueries.length === 0 ? (
-          <div className="border border-dashed border-[#2A2E35] bg-[#14171D]/50 px-6 py-12 text-center">
+          <div className="border border-dashed border-[#2A2E35]/80 bg-[#14171D]/75 px-6 py-12 text-center backdrop-blur-md">
             <MessageSquare className="mx-auto h-6 w-6 text-[#C8A97E]" />
             <p className="mt-3 font-mono text-xs tracking-wider text-[#94A3B8] uppercase">
               No {filter === "All" ? "" : filter.toLowerCase()} queries in inbox
@@ -100,7 +100,7 @@ export default function QueriesInbox({
               return (
                 <article
                   key={q.id}
-                  className="flex flex-col justify-between border border-[#2A2E35] bg-[#14171D] p-5 transition-all hover:border-[#C8A97E]/60 sm:p-6"
+                  className="flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 p-5 backdrop-blur-md transition-all hover:border-[#C8A97E]/60 sm:p-6"
                 >
                   <div>
                     {/* Top Row: Customer + Plate + Status */}

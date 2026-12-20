@@ -51,11 +51,11 @@ export default function FactoryBayWorkflow({
   return (
     <section
       id="live-bays"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-14 sm:py-16"
+      className="border-t border-[#2A2E35]/80 bg-transparent py-14 sm:py-16"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35] pb-6 md:flex-row md:items-end">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35]/80 pb-6 md:flex-row md:items-end">
           <div>
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               03 // ASSIGNED WORKS &amp; PIPELINE
@@ -80,10 +80,10 @@ export default function FactoryBayWorkflow({
             return (
               <div
                 key={stage.id}
-                className="flex flex-col border border-[#2A2E35] bg-[#14171D]/70"
+                className="flex flex-col border border-[#2A2E35]/80 bg-[#14171D]/75 backdrop-blur-md"
               >
                 {/* Column Header */}
-                <div className="flex items-center justify-between border-b border-[#2A2E35] bg-[#14171D] px-4 py-4">
+                <div className="flex items-center justify-between border-b border-[#2A2E35]/80 bg-[#14171D]/85 px-4 py-4">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] text-[#C8A97E]">
@@ -124,7 +124,7 @@ export default function FactoryBayWorkflow({
                       return (
                         <article
                           key={card.id}
-                          className="flex flex-col justify-between border border-[#2A2E35] bg-[#0B0D10] p-4 transition-all hover:border-[#C8A97E]/60"
+                          className="flex flex-col justify-between border border-[#2A2E35]/80 bg-[#0B0D10]/70 p-4 backdrop-blur-sm transition-all hover:border-[#C8A97E]/60"
                         >
                           <div>
                             {/* Plate & 12-Hour Slot Time */}

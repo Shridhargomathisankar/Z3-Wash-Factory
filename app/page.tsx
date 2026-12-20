@@ -996,7 +996,7 @@ export default function HomePage() {
   const newQueriesCount = queries.filter((q) => q.status === "New").length;
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#0B0D10] text-[#F5F5F7]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-transparent text-[#F5F5F7]">
       <Navbar
         activePortal={activePortal}
         onSwitchPortal={setActivePortal}
@@ -1038,7 +1038,7 @@ export default function HomePage() {
           <ContactSection onSubmitQuery={handleSubmitCustomerQuery} />
         </main>
       ) : (
-        <main className="w-full">
+        <main className="w-full bg-[#0B0D10]/45">
           <OperationsOverviewBar
             dailyThroughput={dailyThroughput}
             occupiedBays={occupiedBays}
@@ -1074,7 +1074,7 @@ export default function HomePage() {
       )}
 
       {/* Footer */}
-      <footer className="border-t border-[#2A2E35] bg-[#0B0D10] py-10">
+      <footer className="border-t border-[#2A2E35]/80 bg-[#0B0D10]/85 py-10 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-center text-xs text-[#94A3B8] sm:flex-row sm:px-6 sm:text-left lg:px-8">
           <div className="flex flex-wrap items-center justify-center gap-3">
             <span className="font-display text-base font-bold tracking-[0.18em] text-[#F5F5F7]">

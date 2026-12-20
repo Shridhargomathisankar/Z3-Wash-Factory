@@ -8,77 +8,10 @@ export default function CustomerHero() {
   return (
     <section
       id="overview"
-      className="relative flex min-h-[calc(100vh-5rem)] w-full flex-col justify-center overflow-hidden bg-[#0B0D10]"
+      className="relative flex min-h-[calc(100vh-5rem)] w-full flex-col justify-center overflow-hidden bg-transparent"
     >
-      {/* Full-Screen Luxury Automotive Background Video + Pixel-Locked LED Emitters */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 aspect-video min-h-full min-w-full -translate-x-1/2 -translate-y-1/2">
-          <video
-            src="/hero-car.mp4"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            className="h-full w-full object-cover object-center opacity-100"
-          />
-
-          {/* Soft Photographic Automotive LED Taillight Glow Emitters */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute h-14 w-24 animate-led-emitter"
-            style={{
-              left: "41.4%",
-              top: "55.4%",
-              mixBlendMode: "screen",
-              filter: "blur(10px)",
-              background:
-                "radial-gradient(ellipse at center, rgba(255, 130, 20, 0.75) 0%, rgba(255, 70, 0, 0.25) 45%, transparent 70%)",
-            }}
-          />
-
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute h-16 w-28 animate-led-emitter"
-            style={{
-              left: "59.6%",
-              top: "55.5%",
-              mixBlendMode: "screen",
-              filter: "blur(10px)",
-              background:
-                "radial-gradient(ellipse at center, rgba(255, 130, 20, 0.75) 0%, rgba(255, 70, 0, 0.25) 45%, transparent 70%)",
-            }}
-          />
-
-          {/* Subtle Lower Ambient Glow on Lower Bumper / Wet Concrete Beneath Taillights */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute h-20 w-36 -translate-x-1/2 -translate-y-1/2 animate-led-ambient"
-            style={{
-              left: "41.2%",
-              top: "71.8%",
-              mixBlendMode: "screen",
-              filter: "blur(18px)",
-              background:
-                "radial-gradient(ellipse at center, rgba(255, 130, 20, 0.75) 0%, rgba(255, 70, 0, 0.25) 45%, transparent 70%)",
-            }}
-          />
-
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute h-20 w-40 -translate-x-1/2 -translate-y-1/2 animate-led-ambient"
-            style={{
-              left: "60.2%",
-              top: "71.8%",
-              mixBlendMode: "screen",
-              filter: "blur(18px)",
-              background:
-                "radial-gradient(ellipse at center, rgba(255, 130, 20, 0.75) 0%, rgba(255, 70, 0, 0.25) 45%, transparent 70%)",
-            }}
-          />
-        </div>
-
-        {/* Minimal Edge-Only Gradient Behind Headline Text Only */}
+      {/* Minimal Edge-Only Gradient Behind Headline Text Only (GlobalCarBackground shines at 100% clarity underneath) */}
+      <div className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-[#0B0D10]/85 via-[#0B0D10]/15 to-transparent" />
       </div>
 

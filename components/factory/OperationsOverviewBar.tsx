@@ -24,10 +24,10 @@ export default function OperationsOverviewBar({
   realtimeConnected,
 }: OperationsOverviewBarProps) {
   return (
-    <section id="factory-ops" className="bg-[#0B0D10] pt-12 pb-8">
+    <section id="factory-ops" className="bg-transparent pt-12 pb-8">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Factory Portal Header */}
-        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35] pb-6 md:flex-row md:items-end">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35]/80 pb-6 md:flex-row md:items-end">
           <div>
             <div className="inline-flex items-center gap-2.5">
               <span className="h-2 w-2 rounded-full bg-amber-500 animate-hazard" />
@@ -39,7 +39,7 @@ export default function OperationsOverviewBar({
               SHOWROOM COMMAND &amp; BAY TELEMETRY
             </h1>
           </div>
-          <div className="border border-[#2A2E35] bg-[#14171D] px-4 py-2 font-mono text-[11px] text-[#94A3B8]">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/75 px-4 py-2 font-mono text-[11px] text-[#94A3B8] backdrop-blur-md">
             {realtimeConnected ? (
               <span className="text-emerald-400">
                 SUPABASE REALTIME · LIVE SYNC
@@ -55,7 +55,7 @@ export default function OperationsOverviewBar({
 
         {/* Top 4 Metric Cards (2x2 on Mobile, 4-col on Desktop) */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/75 p-4 backdrop-blur-md sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Daily Throughput
@@ -70,7 +70,7 @@ export default function OperationsOverviewBar({
             </div>
           </div>
 
-          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/75 p-4 backdrop-blur-md sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Active Bays
@@ -85,7 +85,7 @@ export default function OperationsOverviewBar({
             </div>
           </div>
 
-          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/75 p-4 backdrop-blur-md sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Staff Checked In
@@ -100,7 +100,7 @@ export default function OperationsOverviewBar({
             </div>
           </div>
 
-          <div className="border border-[#C8A97E]/45 bg-[#14171D] p-4 sm:p-6">
+          <div className="border border-[#C8A97E]/45 bg-[#14171D]/75 p-4 backdrop-blur-md sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Revenue Today

@@ -20,11 +20,11 @@ export default function IntakePhotosReview({
   return (
     <section
       id="intake-review"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-16"
+      className="border-t border-[#2A2E35]/80 bg-transparent py-16"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35] pb-6 sm:flex-row sm:items-end">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35]/80 pb-6 sm:flex-row sm:items-end">
           <div>
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               02 // CUSTOMER BOOKING SUBMISSIONS
@@ -39,7 +39,7 @@ export default function IntakePhotosReview({
             </p>
           </div>
 
-          <div className="border border-[#2A2E35] bg-[#14171D] px-4 py-2 font-mono text-xs text-[#C8A97E]">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/75 px-4 py-2 font-mono text-xs text-[#C8A97E] backdrop-blur-md">
             {reports.length} INTAKE REPORTS QUEUED
           </div>
         </div>
@@ -54,7 +54,7 @@ export default function IntakePhotosReview({
             return (
               <article
                 key={report.id}
-                className="flex flex-col justify-between border border-[#2A2E35] bg-[#14171D] transition-all hover:border-[#C8A97E]/60"
+                className="flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 backdrop-blur-md transition-all hover:border-[#C8A97E]/60"
               >
                 <div>
                   {/* Photo Frame */}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import GlobalCarBackground from "@/components/GlobalCarBackground";
 import "./globals.css";
 
 const barlowCondensed = Barlow_Condensed({
@@ -36,8 +37,9 @@ export default function RootLayout({
       lang="en"
       className={`${barlowCondensed.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full bg-[#0B0D10] text-[#F5F5F7] selection:bg-[#C8A97E]/30 selection:text-[#F5F5F7]">
-        {children}
+      <body className="relative min-h-full bg-[#0B0D10] text-[#F5F5F7] selection:bg-[#C8A97E]/30 selection:text-[#F5F5F7]">
+        <GlobalCarBackground />
+        <div className="relative z-10 min-h-full">{children}</div>
       </body>
     </html>
   );

@@ -299,11 +299,11 @@ export default function FaceIdAttendance({
   return (
     <section
       id="face-id-staff"
-      className="w-full border-t border-[#2A2E35] bg-[#0B0D10] py-10"
+      className="w-full border-t border-[#2A2E35]/80 bg-transparent py-10"
     >
       <div className="w-full max-w-7xl mx-auto px-4 md:px-8 py-6">
         {/* Section Header + 2-Space Tab Switcher */}
-        <div className="mb-8 flex flex-col justify-between gap-5 border-b border-[#2A2E35] pb-6 lg:flex-row lg:items-end">
+        <div className="mb-8 flex flex-col justify-between gap-5 border-b border-[#2A2E35]/80 pb-6 lg:flex-row lg:items-end">
           <div>
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               01 // BIOMETRIC WORKFORCE &amp; BAY VERIFICATION
@@ -316,7 +316,7 @@ export default function FaceIdAttendance({
           <div
             role="tablist"
             aria-label="Face ID Workspace Tabs"
-            className="grid w-full grid-cols-1 border border-[#2A2E35] bg-[#14171D] p-1 sm:inline-flex sm:w-auto sm:grid-cols-2"
+            className="grid w-full grid-cols-1 border border-[#2A2E35]/80 bg-[#14171D]/75 p-1 backdrop-blur-md sm:inline-flex sm:w-auto sm:grid-cols-2"
           >
             <button
               type="button"
@@ -354,7 +354,7 @@ export default function FaceIdAttendance({
         {activeSpace === "attendance" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
             {/* Left 5 Cols: Attendance Webcam Kiosk */}
-            <div className="lg:col-span-5 w-full min-w-0 flex flex-col justify-between border border-[#C8A97E]/45 bg-[#14171D] p-6">
+            <div className="lg:col-span-5 w-full min-w-0 flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
                   <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#C8A97E] uppercase">
@@ -538,7 +538,7 @@ export default function FaceIdAttendance({
             </div>
 
             {/* Right 7 Cols: Live Attendance Roster (Clock In / Clock Out) */}
-            <div className="lg:col-span-7 w-full min-w-0 border border-[#2A2E35] bg-[#14171D] p-6">
+            <div className="lg:col-span-7 w-full min-w-0 border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
               <div className="mb-4 flex items-center justify-between border-b border-[#2A2E35] pb-3.5">
                 <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
                   Today&apos;s Shift Roster ({activeTechnicians.length} /{" "}
@@ -639,7 +639,7 @@ export default function FaceIdAttendance({
           /* SPACE B: CAR STAGE UPDATE (Bay Progress Verification — Updates bookings + Realtime Customer Tracker) */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
             {/* Left 5 Cols: Separate Car Stage Verification Webcam */}
-            <div className="lg:col-span-5 w-full min-w-0 flex flex-col justify-between border border-[#C8A97E]/45 bg-[#14171D] p-6">
+            <div className="lg:col-span-5 w-full min-w-0 flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
               <div>
                 <div className="flex items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
                   <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#C8A97E] uppercase">
@@ -791,7 +791,7 @@ export default function FaceIdAttendance({
             </div>
 
             {/* Right 7 Cols: Live Stage Preview & Customer Notification Preview */}
-            <div className="lg:col-span-7 w-full min-w-0 flex flex-col justify-between border border-[#2A2E35] bg-[#14171D] p-6 md:p-7">
+            <div className="lg:col-span-7 w-full min-w-0 flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md md:p-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
                   <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
