@@ -79,7 +79,7 @@ export default function Navbar({
             role="tab"
             aria-selected={activePortal === "customer"}
             onClick={() => handlePortalSelect("customer")}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase transition-all sm:px-4 sm:py-2 sm:text-[11px] sm:tracking-[0.12em] ${
+            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase transition-all sm:px-3 sm:py-2 sm:text-[11px] sm:tracking-[0.1em] xl:px-4 xl:tracking-[0.12em] ${
               activePortal === "customer"
                 ? "bg-[#C8A97E] text-[#0B0D10]"
                 : "text-[#94A3B8] hover:text-[#F5F5F7]"
@@ -104,7 +104,7 @@ export default function Navbar({
             role="tab"
             aria-selected={activePortal === "factory"}
             onClick={() => handlePortalSelect("factory")}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase transition-all sm:px-4 sm:py-2 sm:text-[11px] sm:tracking-[0.12em] ${
+            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.08em] uppercase transition-all sm:px-3 sm:py-2 sm:text-[11px] sm:tracking-[0.1em] xl:px-4 xl:tracking-[0.12em] ${
               activePortal === "factory"
                 ? "bg-[#C8A97E] text-[#0B0D10]"
                 : "text-[#94A3B8] hover:text-[#F5F5F7]"
@@ -128,12 +128,12 @@ export default function Navbar({
         </div>
 
         {/* Right: Desktop Context-Aware Links */}
-        <nav className="hidden items-center gap-5 lg:flex">
+        <nav className="hidden shrink-0 items-center gap-3.5 lg:flex xl:gap-5">
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="inline-flex items-center text-[11px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase transition-colors hover:text-[#C8A97E]"
+              className="inline-flex whitespace-nowrap items-center text-[10px] font-semibold tracking-[0.08em] text-[#94A3B8] uppercase transition-colors hover:text-[#C8A97E] xl:text-[11px] xl:tracking-[0.14em]"
             >
               <span>{link.label}</span>
               {link.href === "#intake-review" && intakeQueueCount > 0 && (

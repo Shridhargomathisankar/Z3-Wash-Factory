@@ -67,7 +67,7 @@ export default function ServicesCatalog({
           </div>
 
           {/* Vehicle Class Switcher */}
-          <div className="flex w-full max-w-full min-w-0 flex-col gap-2 lg:w-auto lg:shrink-0">
+          <div className="flex w-full max-w-full min-w-0 flex-col gap-2 lg:w-auto">
             <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#F5F5F7] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#C8A97E]" />
               <span>Select Vehicle Segment</span>

@@ -35,11 +35,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${barlowCondensed.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
+      className={`${barlowCondensed.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark antialiased`}
     >
-      <body className="relative min-h-full bg-[#0B0D10] text-[#F5F5F7] selection:bg-[#C8A97E]/30 selection:text-[#F5F5F7]">
+      <body className="relative min-h-screen bg-[#0B0D10] text-[#F5F5F7] selection:bg-[#C8A97E]/30 selection:text-[#F5F5F7]">
         <GlobalCarBackground />
-        <div className="relative z-10 min-h-full">{children}</div>
+        <div className="relative z-10 w-full">{children}</div>
       </body>
     </html>
   );
