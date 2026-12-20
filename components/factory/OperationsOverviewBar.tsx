@@ -24,7 +24,7 @@ export default function OperationsOverviewBar({
   realtimeConnected,
 }: OperationsOverviewBarProps) {
   return (
-    <section id="factory-ops" className="bg-transparent pt-12 pb-8">
+    <section id="factory-ops" className="bg-transparent pt-8 pb-8 sm:pt-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Factory Portal Header */}
         <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#2A2E35]/80 pb-6 md:flex-row md:items-end">
