@@ -29,13 +29,16 @@ html {
   scroll-behavior: smooth;
   background-color: #0B0D10;
   color: #F5F5F7;
+  width: 100%;
+  overflow-x: clip;
 }
 
 body {
   background-color: #0B0D10;
   color: #F5F5F7;
   font-family: var(--font-jakarta), system-ui, sans-serif;
-  overflow-x: hidden;
+  width: 100%;
+  overflow-x: clip;
 }
 
 @keyframes scanBeam {

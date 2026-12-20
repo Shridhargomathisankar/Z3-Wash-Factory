@@ -996,7 +996,7 @@ export default function HomePage() {
   const newQueriesCount = queries.filter((q) => q.status === "New").length;
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-transparent text-[#F5F5F7]">
+    <div className="min-h-screen w-full overflow-x-clip bg-transparent text-[#F5F5F7]">
       <Navbar
         activePortal={activePortal}
         onSwitchPortal={setActivePortal}

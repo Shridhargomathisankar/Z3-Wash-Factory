@@ -105,9 +105,9 @@ export default function SlotBookingSection({
   return (
     <section
       id="book-slot"
-      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
+      className="w-full overflow-x-hidden border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-10 border-b border-[#2A2E35]/70 pb-8 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">

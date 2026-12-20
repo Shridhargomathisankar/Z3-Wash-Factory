@@ -47,12 +47,12 @@ export default function ServicesCatalog({
   return (
     <section
       id="services"
-      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
+      className="w-full overflow-x-hidden border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-12 flex flex-col justify-between gap-6 border-b border-[#2A2E35]/70 pb-8 lg:flex-row lg:items-end">
-          <div className="drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+        <div className="mb-12 flex w-full min-w-0 flex-col justify-between gap-4 border-b border-[#2A2E35]/70 pb-8 lg:flex-row lg:items-end">
+          <div className="min-w-0 flex-1 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               01 // CURATED STUDIO PACKAGES
             </span>
@@ -67,12 +67,12 @@ export default function ServicesCatalog({
           </div>
 
           {/* Vehicle Class Switcher */}
-          <div className="flex w-full flex-col gap-2 lg:w-auto">
+          <div className="flex w-full max-w-full min-w-0 flex-col gap-2 lg:w-auto lg:shrink-0">
             <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#F5F5F7] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#C8A97E]" />
               <span>Select Vehicle Segment</span>
             </div>
-            <div className="grid w-full grid-cols-3 border border-[#2A2E35]/80 bg-[#14171D]/65 p-1 backdrop-blur-md sm:inline-flex sm:w-auto">
+            <div className="flex flex-wrap gap-2 w-full lg:w-auto max-w-full border border-[#2A2E35]/80 bg-[#14171D]/65 p-1.5 backdrop-blur-md">
               {SIZE_LABELS.map((item) => {
                 const active = vehicleSize === item.id;
                 return (
@@ -80,17 +80,17 @@ export default function ServicesCatalog({
                     key={item.id}
                     type="button"
                     onClick={() => onChangeVehicleSize(item.id)}
-                    className={`min-h-[44px] cursor-pointer px-2 py-2 text-left transition-all sm:px-3.5 ${
+                    className={`min-h-[44px] flex-1 sm:flex-initial cursor-pointer px-3 py-2 text-left transition-all ${
                       active
                         ? "bg-[#C8A97E] text-[#0B0D10]"
                         : "text-[#94A3B8] hover:text-[#F5F5F7]"
                     }`}
                   >
-                    <div className="text-[11px] font-bold sm:text-xs">
+                    <div className="whitespace-nowrap text-[11px] font-bold sm:text-xs">
                       {item.label}
                     </div>
                     <div
-                      className={`font-mono text-[9px] ${
+                      className={`whitespace-nowrap font-mono text-[9px] ${
                         active ? "text-[#0B0D10]/75" : "text-[#94A3B8]/70"
                       }`}
                     >

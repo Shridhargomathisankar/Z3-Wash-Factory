@@ -276,9 +276,9 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
   return (
     <section
       id="ai-analyzer"
-      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
+      className="w-full overflow-x-hidden border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="mb-10 flex flex-col justify-between gap-6 border-b border-[#2A2E35]/70 pb-8 lg:flex-row lg:items-end">
           <div className="drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
