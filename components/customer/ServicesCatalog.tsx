@@ -47,19 +47,19 @@ export default function ServicesCatalog({
   return (
     <section
       id="services"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-24"
+      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-12 flex flex-col justify-between gap-6 border-b border-[#2A2E35] pb-8 lg:flex-row lg:items-end">
-          <div>
+        <div className="mb-12 flex flex-col justify-between gap-6 border-b border-[#2A2E35]/70 pb-8 lg:flex-row lg:items-end">
+          <div className="drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               01 // CURATED STUDIO PACKAGES
             </span>
             <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
               AVAILABLE SERVICES CATALOG
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#E2E8F0]">
               Clear pricing in INR and USD tailored for Indian hatchbacks,
               sedans, compact SUVs, and MPVs. Pick a base service and optional
               add-ons to calculate your total service cost.
@@ -68,11 +68,11 @@ export default function ServicesCatalog({
 
           {/* Vehicle Class Switcher */}
           <div className="flex w-full flex-col gap-2 lg:w-auto">
-            <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
+            <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#F5F5F7] uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#C8A97E]" />
               <span>Select Vehicle Segment</span>
             </div>
-            <div className="grid w-full grid-cols-3 border border-[#2A2E35] bg-[#14171D] p-1 sm:inline-flex sm:w-auto">
+            <div className="grid w-full grid-cols-3 border border-[#2A2E35]/80 bg-[#14171D]/65 p-1 backdrop-blur-md sm:inline-flex sm:w-auto">
               {SIZE_LABELS.map((item) => {
                 const active = vehicleSize === item.id;
                 return (
@@ -113,10 +113,10 @@ export default function ServicesCatalog({
               <div
                 key={tier.id}
                 onClick={() => onSelectTier(tier.id)}
-                className={`flex cursor-pointer flex-col justify-between border p-7 transition-all ${
+                className={`flex cursor-pointer flex-col justify-between border p-7 backdrop-blur-md transition-all ${
                   isSelected
-                    ? "border-[#C8A97E] bg-[#14171D] shadow-[0_0_40px_-15px_rgba(200,169,126,0.28)]"
-                    : "border-[#2A2E35] bg-[#14171D]/65 hover:border-[#C8A97E]/50"
+                    ? "border-[#C8A97E] bg-[#14171D]/75 shadow-[0_0_40px_-15px_rgba(200,169,126,0.28)]"
+                    : "border-[#2A2E35]/80 bg-[#14171D]/65 hover:border-[#C8A97E]/60"
                 }`}
               >
                 <div>
@@ -185,7 +185,7 @@ export default function ServicesCatalog({
         </div>
 
         {/* Toggleable Add-Ons + Dynamic Total Service Cost */}
-        <div className="mt-8 border border-[#2A2E35] bg-[#14171D] p-6 sm:p-8">
+        <div className="mt-8 border border-[#2A2E35]/80 bg-[#14171D]/65 p-6 backdrop-blur-md sm:p-8">
           <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
             <div className="flex-1">
               <div className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
@@ -201,8 +201,8 @@ export default function ServicesCatalog({
                       onClick={() => onToggleAddon(addon.id)}
                       className={`flex cursor-pointer flex-col justify-between border p-4 text-left transition-all ${
                         active
-                          ? "border-[#C8A97E] bg-[#0B0D10]"
-                          : "border-[#2A2E35] bg-[#0B0D10]/55 hover:border-[#C8A97E]/45"
+                          ? "border-[#C8A97E] bg-[#0B0D10]/75"
+                          : "border-[#2A2E35]/80 bg-[#0B0D10]/55 hover:border-[#C8A97E]/45"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">

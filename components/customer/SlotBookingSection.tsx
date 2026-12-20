@@ -105,18 +105,18 @@ export default function SlotBookingSection({
   return (
     <section
       id="book-slot"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-24"
+      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="mb-10 border-b border-[#2A2E35] pb-8">
+        <div className="mb-10 border-b border-[#2A2E35]/70 pb-8 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
           <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
             03 // INSTANT BAY RESERVATION
           </span>
           <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
             SLOT BOOKING &amp; RAZORPAY / UPI CHECKOUT
           </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#E2E8F0]">
             Choose your date and 12-hour AM/PM slot, confirm your vehicle plate
             and car dirt photo, and pay a{" "}
             <span className="text-[#C8A97E]">₹1,000 booking advance</span> via
@@ -129,7 +129,7 @@ export default function SlotBookingSection({
           className="grid grid-cols-1 gap-8 lg:grid-cols-12"
         >
           {/* Left 7 Cols: Slot & Vehicle Details */}
-          <div className="space-y-6 border border-[#2A2E35] bg-[#14171D] p-6 sm:p-8 lg:col-span-7">
+          <div className="space-y-6 border border-[#2A2E35]/80 bg-[#14171D]/65 p-6 backdrop-blur-md sm:p-8 lg:col-span-7">
             {/* Step 1: Date */}
             <div>
               <label className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
@@ -246,7 +246,7 @@ export default function SlotBookingSection({
           </div>
 
           {/* Right 5 Cols: ₹1,000 Advance Breakdown & Attached AI Photo */}
-          <div className="flex flex-col justify-between border border-[#C8A97E]/45 bg-[#14171D] p-6 sm:p-8 lg:col-span-5">
+          <div className="flex flex-col justify-between border border-[#C8A97E]/50 bg-[#14171D]/65 p-6 backdrop-blur-md sm:p-8 lg:col-span-5">
             <div>
               <div className="flex items-center justify-between border-b border-[#2A2E35] pb-4">
                 <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">

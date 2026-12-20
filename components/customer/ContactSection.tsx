@@ -56,20 +56,20 @@ export default function ContactSection({ onSubmitQuery }: ContactSectionProps) {
   return (
     <section
       id="contact"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-16 sm:py-24"
+      className="border-t border-[#2A2E35]/70 bg-transparent py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left 5 Cols: Chennai Flagship Studio Info */}
-          <div className="flex flex-col justify-between lg:col-span-5">
-            <div>
+          <div className="flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/65 p-6 backdrop-blur-md sm:p-8 lg:col-span-5">
+            <div className="drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
                 05 // CONCIERGE &amp; QUERIES
               </span>
               <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
                 CHENNAI FLAGSHIP STUDIO
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#94A3B8]">
+              <p className="mt-4 text-sm leading-relaxed text-[#E2E8F0]">
                 Have questions on matte PPF safe-washing, ceramic warranty
                 inspections, or fleet memberships? Reach our concierge desk
                 directly—messages appear live in our Factory Portal.
@@ -129,7 +129,7 @@ export default function ContactSection({ onSubmitQuery }: ContactSectionProps) {
           </div>
 
           {/* Right 7 Cols: Minimal Support Form */}
-          <div className="border border-[#2A2E35] bg-[#14171D] p-5 sm:p-8 lg:col-span-7">
+          <div className="border border-[#2A2E35]/80 bg-[#14171D]/65 p-5 backdrop-blur-md sm:p-8 lg:col-span-7">
             {lastSubmittedName && (
               <div className="mb-5 flex items-start gap-3 border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-300">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />

@@ -276,19 +276,19 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
   return (
     <section
       id="ai-analyzer"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-24"
+      className="border-t border-[#2A2E35]/70 bg-transparent py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-[#2A2E35] pb-8 lg:flex-row lg:items-end">
-          <div>
+        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-[#2A2E35]/70 pb-8 lg:flex-row lg:items-end">
+          <div className="drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
               02 // OPENROUTER VISION DIAGNOSTICS
             </span>
             <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
               AI DIRT &amp; CONDITION ANALYZER
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#E2E8F0]">
               Upload any dirty car photo or switch sample Indian vehicles. Our
               OpenRouter vision inspector evaluates real dust, mud, stains, or
               swirl wear and recommends only the service tier you actually need.
@@ -304,10 +304,10 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
                   key={vehicle.id}
                   type="button"
                   onClick={() => handleSelectPreset(vehicle.id)}
-                  className={`min-h-[44px] cursor-pointer border px-3 py-2 text-left transition-all sm:px-3.5 ${
+                  className={`min-h-[44px] cursor-pointer border px-3 py-2 text-left backdrop-blur-md transition-all sm:px-3.5 ${
                     selected
-                      ? "border-[#C8A97E] bg-[#14171D] text-[#F5F5F7]"
-                      : "border-[#2A2E35] bg-[#0B0D10] text-[#94A3B8] hover:border-[#C8A97E]/50 hover:text-[#F5F5F7]"
+                      ? "border-[#C8A97E] bg-[#14171D]/80 text-[#F5F5F7]"
+                      : "border-[#2A2E35]/80 bg-[#14171D]/65 text-[#94A3B8] hover:border-[#C8A97E]/50 hover:text-[#F5F5F7]"
                   }`}
                 >
                   <div className="truncate text-xs font-semibold">
@@ -330,10 +330,10 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border px-3.5 py-3 text-xs font-semibold tracking-wider uppercase transition-all sm:px-4 ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border px-3.5 py-3 text-xs font-semibold tracking-wider uppercase backdrop-blur-md transition-all sm:px-4 ${
                 isCustomUpload
                   ? "border-[#C8A97E] bg-[#C8A97E] text-[#0B0D10]"
-                  : "border-[#C8A97E]/65 bg-[#14171D] text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#0B0D10]"
+                  : "border-[#C8A97E]/65 bg-[#14171D]/65 text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#0B0D10]"
               }`}
             >
               <Upload className="h-3.5 w-3.5 shrink-0" />
@@ -345,7 +345,7 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
         {/* Analyzer Split Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left 7 Cols: Optical Scanner */}
-          <div className="flex flex-col border border-[#2A2E35] bg-[#14171D] lg:col-span-7">
+          <div className="flex flex-col border border-[#2A2E35]/80 bg-[#14171D]/65 backdrop-blur-md lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2E35] px-5 py-3.5">
               <div className="flex items-center gap-2.5">
                 <Cpu className="h-4 w-4 text-[#C8A97E]" />
@@ -483,7 +483,7 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
           </div>
 
           {/* Right 5 Cols: Auto-Recommendation Card */}
-          <div className="flex flex-col justify-between border border-[#C8A97E]/45 bg-[#14171D] p-6 sm:p-7 lg:col-span-5">
+          <div className="flex flex-col justify-between border border-[#C8A97E]/50 bg-[#14171D]/65 p-6 backdrop-blur-md sm:p-7 lg:col-span-5">
             <div>
               <div className="flex items-center justify-between border-b border-[#2A2E35] pb-4">
                 <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
