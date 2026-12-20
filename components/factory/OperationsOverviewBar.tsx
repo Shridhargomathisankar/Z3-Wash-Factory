@@ -53,65 +53,65 @@ export default function OperationsOverviewBar({
           </div>
         </div>
 
-        {/* Top 4 Metric Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="border border-[#2A2E35] bg-[#14171D] p-6">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-[#94A3B8] uppercase">
+        {/* Top 4 Metric Cards (2x2 on Mobile, 4-col on Desktop) */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Daily Throughput
               </span>
-              <Car className="h-4 w-4 text-[#C8A97E]" />
+              <Car className="h-4 w-4 shrink-0 text-[#C8A97E]" />
             </div>
-            <div className="mt-3 font-display text-4xl font-bold text-[#F5F5F7]">
+            <div className="mt-2.5 font-display text-2xl font-bold text-[#F5F5F7] sm:mt-3 sm:text-4xl">
               {dailyThroughput} Vehicles
             </div>
-            <div className="mt-1 font-mono text-[11px] text-[#C8A97E]">
+            <div className="mt-1 font-mono text-[10px] text-[#C8A97E] sm:text-[11px]">
               +14% vs 7-day baseline
             </div>
           </div>
 
-          <div className="border border-[#2A2E35] bg-[#14171D] p-6">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-[#94A3B8] uppercase">
+          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Active Bays
               </span>
-              <Activity className="h-4 w-4 text-[#C8A97E]" />
+              <Activity className="h-4 w-4 shrink-0 text-[#C8A97E]" />
             </div>
-            <div className="mt-3 font-display text-4xl font-bold text-[#F5F5F7]">
+            <div className="mt-2.5 font-display text-2xl font-bold text-[#F5F5F7] sm:mt-3 sm:text-4xl">
               {occupiedBays} / {totalBays} Occupied
             </div>
-            <div className="mt-1 font-mono text-[11px] text-[#94A3B8]">
-              {totalBays - occupiedBays} bays available for walk-ins
+            <div className="mt-1 font-mono text-[10px] text-[#94A3B8] sm:text-[11px]">
+              {totalBays - occupiedBays} bays open
             </div>
           </div>
 
-          <div className="border border-[#2A2E35] bg-[#14171D] p-6">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-[#94A3B8] uppercase">
+          <div className="border border-[#2A2E35] bg-[#14171D] p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Staff Checked In
               </span>
-              <Users className="h-4 w-4 text-[#C8A97E]" />
+              <Users className="h-4 w-4 shrink-0 text-[#C8A97E]" />
             </div>
-            <div className="mt-3 font-display text-4xl font-bold text-[#F5F5F7]">
+            <div className="mt-2.5 font-display text-2xl font-bold text-[#F5F5F7] sm:mt-3 sm:text-4xl">
               {staffCheckedIn} / {totalStaff} On Shift
             </div>
-            <div className="mt-1 font-mono text-[11px] text-[#C8A97E]">
-              Biometric Face ID verified
+            <div className="mt-1 font-mono text-[10px] text-[#C8A97E] sm:text-[11px]">
+              Face ID verified
             </div>
           </div>
 
-          <div className="border border-[#C8A97E]/45 bg-[#14171D] p-6">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] tracking-[0.2em] text-[#94A3B8] uppercase">
+          <div className="border border-[#C8A97E]/45 bg-[#14171D] p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[9px] tracking-[0.16em] text-[#94A3B8] uppercase sm:text-[10px] sm:tracking-[0.2em]">
                 Revenue Today
               </span>
-              <IndianRupee className="h-4 w-4 text-[#C8A97E]" />
+              <IndianRupee className="h-4 w-4 shrink-0 text-[#C8A97E]" />
             </div>
-            <div className="mt-3 font-display text-4xl font-bold text-[#C8A97E]">
+            <div className="mt-2.5 font-display text-2xl font-bold text-[#C8A97E] sm:mt-3 sm:text-4xl">
               {formatInr(revenueTodayInr)}
             </div>
-            <div className="mt-1 font-mono text-[11px] text-[#94A3B8]">
-              ({formatUsdApprox(revenueTodayInr)} USD) · Razorpay UPI
+            <div className="mt-1 font-mono text-[10px] text-[#94A3B8] sm:text-[11px]">
+              ({formatUsdApprox(revenueTodayInr)} USD) · UPI
             </div>
           </div>
         </div>

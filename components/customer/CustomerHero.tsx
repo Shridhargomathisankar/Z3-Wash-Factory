@@ -83,7 +83,7 @@ export default function CustomerHero() {
       </div>
 
       {/* Editorial Foreground */}
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
         <div className="max-w-2xl">
           <div className="mb-6 inline-flex items-center gap-3 border border-[#2A2E35] bg-[#14171D]/90 px-3.5 py-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-500 animate-hazard" />
@@ -94,21 +94,21 @@ export default function CustomerHero() {
 
           <div className="mb-4 h-[1px] w-14 bg-[#C8A97E]" />
 
-          <h1 className="font-display text-6xl font-extrabold leading-[0.9] tracking-tight text-[#F5F5F7] sm:text-7xl lg:text-[6rem]">
+          <h1 className="font-display text-5xl font-extrabold leading-[0.9] tracking-tight text-[#F5F5F7] sm:text-7xl lg:text-[6rem]">
             BEYOND
             <br />
             CLEAN.
           </h1>
 
-          <p className="mt-6 max-w-lg text-base leading-relaxed text-[#94A3B8] sm:text-lg">
+          <p className="mt-5 max-w-lg text-sm leading-relaxed text-[#94A3B8] sm:mt-6 sm:text-lg">
             AI-assisted dirt analysis, transparent service pricing, instant bay
             slot booking, and seamless Razorpay/UPI checkout.
           </p>
 
-          <div className="mt-10 flex flex-wrap items-center gap-4">
+          <div className="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <a
               href="#ai-analyzer"
-              className="inline-flex items-center gap-3 border border-[#C8A97E] bg-[#C8A97E] px-6 py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-3 border border-[#C8A97E] bg-[#C8A97E] px-6 py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93] sm:w-auto"
             >
               <ScanLine className="h-4 w-4" />
               <span>Analyze My Car</span>
@@ -116,7 +116,7 @@ export default function CustomerHero() {
 
             <a
               href="#services"
-              className="inline-flex items-center gap-3 border border-[#2A2E35] bg-[#14171D]/90 px-6 py-3.5 text-xs font-semibold tracking-[0.16em] text-[#F5F5F7] uppercase transition-all hover:border-[#C8A97E] hover:text-[#C8A97E]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-3 border border-[#2A2E35] bg-[#14171D]/90 px-6 py-3.5 text-xs font-semibold tracking-[0.16em] text-[#F5F5F7] uppercase transition-all hover:border-[#C8A97E] hover:text-[#C8A97E] sm:w-auto"
             >
               <span>View Services</span>
               <ArrowDownRight className="h-4 w-4 text-[#C8A97E]" />

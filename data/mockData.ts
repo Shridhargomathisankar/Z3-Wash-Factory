@@ -10,6 +10,19 @@ export type BayStage =
 export type ShiftStatus = "Present" | "On Break" | "Off Shift";
 export type PaymentStatus = "advance_paid" | "Paid";
 export type DirtSeverity = "Light" | "Moderate" | "Heavy";
+export type QueryStatus = "New" | "Replied" | "Resolved";
+
+export interface CustomerQuery {
+  id: string;
+  supabaseId?: string;
+  customerName: string;
+  contactInfo: string;
+  vehiclePlate: string;
+  message: string;
+  status: QueryStatus;
+  replyNote: string;
+  createdAtLabel: string;
+}
 
 export interface ScanAnnotation {
   id: string;
@@ -659,6 +672,31 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     slotLabel: formatTo12Hour("11:00"),
     statusMessage: `Quality Control passed — Ready for Pickup (verified by Deepak Rajendran at ${formatTo12Hour("12:04")})`,
     statusUpdatedAt: formatTo12Hour("12:04"),
+  },
+];
+
+export const INITIAL_CUSTOMER_QUERIES: CustomerQuery[] = [
+  {
+    id: "QRY-901",
+    customerName: "Arvind Natarajan",
+    contactInfo: "+91 98400 12345",
+    vehiclePlate: "TN-07-CM-4821",
+    message:
+      "Do you use pH-neutral snow foam safe for matte PPF on the front bumper?",
+    status: "New",
+    replyNote: "",
+    createdAtLabel: formatTo12Hour("13:40"),
+  },
+  {
+    id: "QRY-902",
+    customerName: "Meenakshi Sundaram",
+    contactInfo: "meenakshi.s@z3mail.in",
+    vehiclePlate: "TN-10-AC-5519",
+    message:
+      "Looking to book Interior Detailing + Odor Removal for our Toyota Innova Crysta tomorrow morning.",
+    status: "Replied",
+    replyNote: "Confirmed 11:00 AM slot availability at Bay 02.",
+    createdAtLabel: formatTo12Hour("11:20"),
   },
 ];
 

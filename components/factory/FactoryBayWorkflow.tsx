@@ -51,7 +51,7 @@ export default function FactoryBayWorkflow({
   return (
     <section
       id="live-bays"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-16 pb-24"
+      className="border-t border-[#2A2E35] bg-[#0B0D10] py-14 sm:py-16"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}

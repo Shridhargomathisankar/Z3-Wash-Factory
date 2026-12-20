@@ -296,7 +296,7 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
           </div>
 
           {/* Sample Vehicle Switcher & Upload */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             {SAMPLE_VEHICLES.map((vehicle) => {
               const selected = selectedId === vehicle.id;
               return (
@@ -304,13 +304,15 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
                   key={vehicle.id}
                   type="button"
                   onClick={() => handleSelectPreset(vehicle.id)}
-                  className={`cursor-pointer border px-3.5 py-2 text-left transition-all ${
+                  className={`min-h-[44px] cursor-pointer border px-3 py-2 text-left transition-all sm:px-3.5 ${
                     selected
                       ? "border-[#C8A97E] bg-[#14171D] text-[#F5F5F7]"
                       : "border-[#2A2E35] bg-[#0B0D10] text-[#94A3B8] hover:border-[#C8A97E]/50 hover:text-[#F5F5F7]"
                   }`}
                 >
-                  <div className="text-xs font-semibold">{vehicle.name}</div>
+                  <div className="truncate text-xs font-semibold">
+                    {vehicle.name}
+                  </div>
                   <div className="font-mono text-[10px] text-[#C8A97E]">
                     {vehicle.plate}
                   </div>
@@ -328,14 +330,14 @@ export default function AiDirtAnalyzer({ onBookPackage }: AiDirtAnalyzerProps) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={`inline-flex cursor-pointer items-center gap-2 border px-4 py-3 text-xs font-semibold tracking-wider uppercase transition-all ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border px-3.5 py-3 text-xs font-semibold tracking-wider uppercase transition-all sm:px-4 ${
                 isCustomUpload
                   ? "border-[#C8A97E] bg-[#C8A97E] text-[#0B0D10]"
                   : "border-[#C8A97E]/65 bg-[#14171D] text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#0B0D10]"
               }`}
             >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Car Photo</span>
+              <Upload className="h-3.5 w-3.5 shrink-0" />
+              <span>Upload Photo</span>
             </button>
           </div>
         </div>

@@ -19,10 +19,13 @@ import OperationsOverviewBar from "@/components/factory/OperationsOverviewBar";
 import FaceIdAttendance from "@/components/factory/FaceIdAttendance";
 import IntakePhotosReview from "@/components/factory/IntakePhotosReview";
 import FactoryBayWorkflow from "@/components/factory/FactoryBayWorkflow";
+import QueriesInbox from "@/components/factory/QueriesInbox";
 import {
   ADD_ONS,
   BayStage,
+  CustomerQuery,
   DirtSeverity,
+  INITIAL_CUSTOMER_QUERIES,
   INITIAL_INTAKE_REPORTS,
   INITIAL_JOB_CARDS,
   INITIAL_STAFF_MEMBERS,
@@ -31,6 +34,7 @@ import {
   NEXT_STAGE_MAP,
   PaymentStatus,
   PortalMode,
+  QueryStatus,
   SAMPLE_VEHICLES,
   SERVICE_TIERS,
   ServiceTierId,
@@ -84,6 +88,17 @@ interface SupabaseAttendanceRow {
   assigned_bay: string;
   status: ShiftStatus;
   snapshot_url: string | null;
+}
+
+interface SupabaseQueryRow {
+  id: string;
+  customer_name: string;
+  contact_info: string;
+  vehicle_plate: string | null;
+  message: string;
+  status: QueryStatus;
+  reply_note: string | null;
+  created_at?: string;
 }
 
 function normalizePaymentStatus(raw?: string): PaymentStatus {
@@ -154,7 +169,7 @@ function mapBookingRowToIntakeReport(row: SupabaseBookingRow): IntakeReport {
   return {
     id: `INT-${row.job_code || row.id.slice(0, 6)}`,
     supabaseId: row.id,
-    plate: row.plate,
+    plate: row.vehicle_plate || row.plate,
     vehicleName: row.vehicle_name,
     customerName: row.customer_name,
     imageUrl: row.image_url || "/samples/swift.png",
@@ -173,6 +188,25 @@ function mapBookingRowToIntakeReport(row: SupabaseBookingRow): IntakeReport {
   };
 }
 
+function mapQueryRowToUi(row: SupabaseQueryRow): CustomerQuery {
+  const statusVal: QueryStatus =
+    row.status === "Replied" || row.status === "Resolved" ? row.status : "New";
+
+  return {
+    id: `QRY-${row.id.slice(0, 6).toUpperCase()}`,
+    supabaseId: row.id,
+    customerName: row.customer_name,
+    contactInfo: row.contact_info,
+    vehiclePlate: row.vehicle_plate || "",
+    message: row.message,
+    status: statusVal,
+    replyNote: row.reply_note || "",
+    createdAtLabel: row.created_at
+      ? formatTo12Hour(new Date(row.created_at))
+      : formatTo12Hour(new Date()),
+  };
+}
+
 export default function HomePage() {
   const [activePortal, setActivePortal] = useState<PortalMode>("customer");
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
@@ -183,6 +217,9 @@ export default function HomePage() {
     INITIAL_INTAKE_REPORTS
   );
   const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF_MEMBERS);
+  const [queries, setQueries] = useState<CustomerQuery[]>(
+    INITIAL_CUSTOMER_QUERIES
+  );
   const [dailyThroughput, setDailyThroughput] = useState<number>(48);
   const [revenueTodayInr, setRevenueTodayInr] = useState<number>(34200);
 
@@ -249,7 +286,21 @@ export default function HomePage() {
     });
   }, []);
 
-  // Helper to update booking stage + status message in Supabase cleanly
+  const upsertQueryRow = useCallback((row: SupabaseQueryRow) => {
+    const mapped = mapQueryRowToUi(row);
+    setQueries((prev) => {
+      const idx = prev.findIndex(
+        (q) => (q.supabaseId && q.supabaseId === row.id) || q.id === mapped.id
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = mapped;
+        return next;
+      }
+      return [mapped, ...prev];
+    });
+  }, []);
+
   const syncBookingStageToSupabase = useCallback(
     async (
       target: JobCard,
@@ -276,7 +327,6 @@ export default function HomePage() {
         .update(patchPayload)
         .eq("id", target.supabaseId);
 
-      // Graceful fallback if DB table hasn't had status_message columns added yet
       if (error) {
         const fallbackPatch: Record<string, unknown> = {
           stage: nextStage,
@@ -297,7 +347,7 @@ export default function HomePage() {
     []
   );
 
-  // Fetch initial Supabase data & subscribe to Realtime postgres_changes
+  // Fetch initial Supabase data & subscribe to Realtime postgres_changes (bookings + queries)
   useEffect(() => {
     if (!supabase || !isSupabaseConfigured) return;
 
@@ -305,17 +355,24 @@ export default function HomePage() {
     let isMounted = true;
 
     const loadInitialData = async () => {
-      const [{ data: bookingRows }, { data: attendanceRows }] =
-        await Promise.all([
-          client
-            .from("bookings")
-            .select("*")
-            .order("created_at", { ascending: false }),
-          client
-            .from("attendance")
-            .select("*")
-            .order("created_at", { ascending: false }),
-        ]);
+      const [
+        { data: bookingRows },
+        { data: attendanceRows },
+        { data: queryRows },
+      ] = await Promise.all([
+        client
+          .from("bookings")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        client
+          .from("attendance")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        client
+          .from("queries")
+          .select("*")
+          .order("created_at", { ascending: false }),
+      ]);
 
       if (!isMounted) return;
 
@@ -357,12 +414,24 @@ export default function HomePage() {
           })
         );
       }
+
+      if (queryRows && queryRows.length > 0) {
+        const syncedQueries = (queryRows as SupabaseQueryRow[]).map(
+          mapQueryRowToUi
+        );
+        setQueries([
+          ...syncedQueries,
+          ...INITIAL_CUSTOMER_QUERIES.filter(
+            (m) => !syncedQueries.some((s) => s.message === m.message)
+          ),
+        ]);
+      }
     };
 
     loadInitialData();
 
     const channel = client
-      .channel("z3-bookings-realtime")
+      .channel("z3-factory-realtime")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "bookings" },
@@ -381,6 +450,24 @@ export default function HomePage() {
           }
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "queries" },
+        (payload) => {
+          if (
+            payload.eventType === "INSERT" ||
+            payload.eventType === "UPDATE"
+          ) {
+            upsertQueryRow(payload.new as SupabaseQueryRow);
+            if (payload.eventType === "INSERT") {
+              const inserted = payload.new as SupabaseQueryRow;
+              showToast(
+                `New Customer Query from ${inserted.customer_name}`
+              );
+            }
+          }
+        }
+      )
       .subscribe((status) => {
         if (isMounted) {
           setRealtimeConnected(status === "SUBSCRIBED");
@@ -391,7 +478,7 @@ export default function HomePage() {
       isMounted = false;
       client.removeChannel(channel);
     };
-  }, [showToast, upsertBookingRow]);
+  }, [showToast, upsertBookingRow, upsertQueryRow]);
 
   // Customer Portal Handlers
   const handleToggleAddon = (addonId: string) => {
@@ -439,7 +526,6 @@ export default function HomePage() {
     setCheckoutOpen(true);
   };
 
-  // Insert Booking into Supabase + Sync Customer Booking & Dirt Photo into Factory Portal
   const handleCustomerPaymentVerified = async (
     totalAmountInr: number,
     advancePaidInr: number,
@@ -566,7 +652,92 @@ export default function HomePage() {
     );
   };
 
-  // Space A: Staff Attendance Check-In ONLY (Does NOT modify any car booking or stage)
+  // Customer Portal: Submit Query -> Supabase `queries` table
+  const handleSubmitCustomerQuery = async (payload: {
+    customerName: string;
+    contactInfo: string;
+    vehiclePlate: string;
+    message: string;
+  }) => {
+    const now12 = formatTo12Hour(new Date());
+
+    if (supabase && isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("queries")
+        .insert({
+          customer_name: payload.customerName,
+          contact_info: payload.contactInfo,
+          vehicle_plate: payload.vehiclePlate || null,
+          message: payload.message,
+          status: "New",
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        upsertQueryRow(data as SupabaseQueryRow);
+        showToast("Query sent! Our studio desk received it live.");
+        return;
+      }
+    }
+
+    const fallbackQuery: CustomerQuery = {
+      id: `QRY-${Math.floor(100 + Math.random() * 899)}`,
+      customerName: payload.customerName,
+      contactInfo: payload.contactInfo,
+      vehiclePlate: payload.vehiclePlate,
+      message: payload.message,
+      status: "New",
+      replyNote: "",
+      createdAtLabel: now12,
+    };
+    setQueries((prev) => [fallbackQuery, ...prev]);
+    showToast("Query sent! Our studio desk received it live.");
+  };
+
+  // Factory Portal: Reply / Mark Resolved on Queries
+  const handleReplyQuery = async (queryId: string, replyNote: string) => {
+    const target = queries.find((q) => q.id === queryId);
+    if (!target || !replyNote.trim()) return;
+
+    setQueries((prev) =>
+      prev.map((q) =>
+        q.id === queryId ? { ...q, status: "Replied", replyNote } : q
+      )
+    );
+    showToast(`Reply saved for ${target.customerName}.`);
+
+    if (supabase && isSupabaseConfigured && target.supabaseId) {
+      await supabase
+        .from("queries")
+        .update({ status: "Replied", reply_note: replyNote })
+        .eq("id", target.supabaseId);
+    }
+  };
+
+  const handleResolveQuery = async (queryId: string, replyNote?: string) => {
+    const target = queries.find((q) => q.id === queryId);
+    if (!target) return;
+    const finalNote = replyNote?.trim() || target.replyNote || "Resolved by studio desk.";
+
+    setQueries((prev) =>
+      prev.map((q) =>
+        q.id === queryId
+          ? { ...q, status: "Resolved", replyNote: finalNote }
+          : q
+      )
+    );
+    showToast(`Query marked Resolved for ${target.customerName}.`);
+
+    if (supabase && isSupabaseConfigured && target.supabaseId) {
+      await supabase
+        .from("queries")
+        .update({ status: "Resolved", reply_note: finalNote })
+        .eq("id", target.supabaseId);
+    }
+  };
+
+  // Space A: Staff Attendance Check-In ONLY
   const handleVerifyAttendanceCheckIn = async (payload: {
     staffId?: string;
     employeeName: string;
@@ -631,7 +802,7 @@ export default function HomePage() {
     );
   };
 
-  // Space B: Car Stage Update via Face ID (Updates bookings + pushes Realtime customer update)
+  // Space B: Car Stage Update via Face ID
   const handleAdvanceStageWithFaceId = async (payload: {
     jobId: string;
     technicianName: string;
@@ -822,13 +993,15 @@ export default function HomePage() {
   const staffCheckedInCount = staff.filter(
     (s) => s.status !== "Off Shift"
   ).length;
+  const newQueriesCount = queries.filter((q) => q.status === "New").length;
 
   return (
-    <div className="min-h-screen bg-[#0B0D10] text-[#F5F5F7]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#0B0D10] text-[#F5F5F7]">
       <Navbar
         activePortal={activePortal}
         onSwitchPortal={setActivePortal}
         intakeQueueCount={intakeReports.length}
+        newQueriesCount={newQueriesCount}
       />
 
       {activePortal === "customer" ? (
@@ -862,7 +1035,7 @@ export default function HomePage() {
             jobCards={jobCards}
             realtimeConnected={realtimeConnected}
           />
-          <ContactSection />
+          <ContactSection onSubmitQuery={handleSubmitCustomerQuery} />
         </main>
       ) : (
         <main className="w-full">
@@ -892,17 +1065,22 @@ export default function HomePage() {
             onAssignTechnician={handleAssignJobTechnician}
             onCollectBalance={handleCollectBalance}
           />
+          <QueriesInbox
+            queries={queries}
+            onReplyQuery={handleReplyQuery}
+            onResolveQuery={handleResolveQuery}
+          />
         </main>
       )}
 
       {/* Footer */}
       <footer className="border-t border-[#2A2E35] bg-[#0B0D10] py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#94A3B8] sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-center text-xs text-[#94A3B8] sm:flex-row sm:px-6 sm:text-left lg:px-8">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <span className="font-display text-base font-bold tracking-[0.18em] text-[#F5F5F7]">
               Z3 WASH FACTORY
             </span>
-            <span className="text-[#2A2E35]">|</span>
+            <span className="hidden text-[#2A2E35] sm:inline">|</span>
             <span className="font-mono text-[11px] text-[#C8A97E]">
               Z3 CONNECT B2B2C AUTOMOTIVE OS
             </span>
@@ -917,7 +1095,7 @@ export default function HomePage() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed right-6 bottom-6 z-40 border border-[#C8A97E] bg-[#14171D]/95 px-5 py-3.5 text-xs font-medium text-[#F5F5F7] shadow-2xl backdrop-blur-md">
+        <div className="fixed right-4 bottom-4 left-4 z-40 border border-[#C8A97E] bg-[#14171D]/95 px-4 py-3 text-xs font-medium text-[#F5F5F7] shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:max-w-md sm:px-5 sm:py-3.5">
           <span className="mr-2 font-mono text-[#C8A97E]">Z3 OS //</span>
           {toastMessage}
         </div>

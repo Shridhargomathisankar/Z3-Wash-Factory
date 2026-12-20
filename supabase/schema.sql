@@ -44,9 +44,22 @@ create table if not exists public.attendance (
   created_at timestamptz not null default now()
 );
 
--- 3. Enable Row Level Security + Demo Prototype Policies
+-- 3. Customer Queries Table (Customer Contact Form -> Factory Queries Inbox)
+create table if not exists public.queries (
+  id uuid primary key default gen_random_uuid(),
+  customer_name text not null,
+  contact_info text not null,
+  vehicle_plate text,
+  message text not null,
+  status text not null default 'New',
+  reply_note text,
+  created_at timestamptz not null default now()
+);
+
+-- 4. Enable Row Level Security + Demo Prototype Policies
 alter table public.bookings enable row level security;
 alter table public.attendance enable row level security;
+alter table public.queries enable row level security;
 
 drop policy if exists "Allow public read bookings" on public.bookings;
 create policy "Allow public read bookings"
@@ -80,6 +93,22 @@ create policy "Allow public update attendance"
   using (true)
   with check (true);
 
+drop policy if exists "Allow public read queries" on public.queries;
+create policy "Allow public read queries"
+  on public.queries for select
+  using (true);
+
+drop policy if exists "Allow public insert queries" on public.queries;
+create policy "Allow public insert queries"
+  on public.queries for insert
+  with check (true);
+
+drop policy if exists "Allow public update queries" on public.queries;
+create policy "Allow public update queries"
+  on public.queries for update
+  using (true)
+  with check (true);
+
 -- 4. Public Storage Bucket `car-scans` for dirt photos & Face ID snapshots
 insert into storage.buckets (id, name, public)
 values ('car-scans', 'car-scans', true)
@@ -100,6 +129,7 @@ create policy "Public update car-scans"
   on storage.objects for update
   using (bucket_id = 'car-scans');
 
--- 5. Enable Realtime Replication for Live Bay & Attendance Updates
+-- 6. Enable Realtime Replication for Live Bay, Attendance & Queries Updates
 alter publication supabase_realtime add table public.bookings;
 alter publication supabase_realtime add table public.attendance;
+alter publication supabase_realtime add table public.queries;

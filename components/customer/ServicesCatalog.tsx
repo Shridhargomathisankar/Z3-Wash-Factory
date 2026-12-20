@@ -67,12 +67,12 @@ export default function ServicesCatalog({
           </div>
 
           {/* Vehicle Class Switcher */}
-          <div className="flex flex-col gap-2">
+          <div className="flex w-full flex-col gap-2 lg:w-auto">
             <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#C8A97E]" />
               <span>Select Vehicle Segment</span>
             </div>
-            <div className="inline-flex border border-[#2A2E35] bg-[#14171D] p-1">
+            <div className="grid w-full grid-cols-3 border border-[#2A2E35] bg-[#14171D] p-1 sm:inline-flex sm:w-auto">
               {SIZE_LABELS.map((item) => {
                 const active = vehicleSize === item.id;
                 return (
@@ -80,13 +80,15 @@ export default function ServicesCatalog({
                     key={item.id}
                     type="button"
                     onClick={() => onChangeVehicleSize(item.id)}
-                    className={`cursor-pointer px-3.5 py-2 text-left transition-all ${
+                    className={`min-h-[44px] cursor-pointer px-2 py-2 text-left transition-all sm:px-3.5 ${
                       active
                         ? "bg-[#C8A97E] text-[#0B0D10]"
                         : "text-[#94A3B8] hover:text-[#F5F5F7]"
                     }`}
                   >
-                    <div className="text-xs font-bold">{item.label}</div>
+                    <div className="text-[11px] font-bold sm:text-xs">
+                      {item.label}
+                    </div>
                     <div
                       className={`font-mono text-[9px] ${
                         active ? "text-[#0B0D10]/75" : "text-[#94A3B8]/70"
@@ -258,7 +260,7 @@ export default function ServicesCatalog({
               <button
                 type="button"
                 onClick={onProceedToBooking}
-                className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 border border-[#C8A97E] bg-[#C8A97E] px-5 py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
+                className="mt-5 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 border border-[#C8A97E] bg-[#C8A97E] px-5 py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
               >
                 <span>Book Slot (₹1,000 Advance)</span>
                 <ArrowRight className="h-4 w-4" />

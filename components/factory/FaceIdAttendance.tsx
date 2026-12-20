@@ -316,20 +316,20 @@ export default function FaceIdAttendance({
           <div
             role="tablist"
             aria-label="Face ID Workspace Tabs"
-            className="inline-flex flex-wrap border border-[#2A2E35] bg-[#14171D] p-1"
+            className="grid w-full grid-cols-1 border border-[#2A2E35] bg-[#14171D] p-1 sm:inline-flex sm:w-auto sm:grid-cols-2"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeSpace === "attendance"}
               onClick={() => handleSwitchSpace("attendance")}
-              className={`inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-xs font-bold tracking-[0.12em] uppercase transition-all ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold tracking-[0.12em] uppercase transition-all ${
                 activeSpace === "attendance"
                   ? "bg-[#C8A97E] text-[#0B0D10]"
                   : "text-[#94A3B8] hover:text-[#F5F5F7]"
               }`}
             >
-              <UserCheck className="h-3.5 w-3.5" />
+              <UserCheck className="h-3.5 w-3.5 shrink-0" />
               <span>Space A: Staff Attendance</span>
             </button>
 
@@ -338,13 +338,13 @@ export default function FaceIdAttendance({
               role="tab"
               aria-selected={activeSpace === "stage_update"}
               onClick={() => handleSwitchSpace("stage_update")}
-              className={`inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-xs font-bold tracking-[0.12em] uppercase transition-all ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold tracking-[0.12em] uppercase transition-all ${
                 activeSpace === "stage_update"
                   ? "bg-[#C8A97E] text-[#0B0D10]"
                   : "text-[#94A3B8] hover:text-[#F5F5F7]"
               }`}
             >
-              <Car className="h-3.5 w-3.5" />
+              <Car className="h-3.5 w-3.5 shrink-0" />
               <span>Space B: Car Stage Update</span>
             </button>
           </div>

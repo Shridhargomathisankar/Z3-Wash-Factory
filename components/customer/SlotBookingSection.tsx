@@ -166,7 +166,7 @@ export default function SlotBookingSection({
                 <Clock className="h-3.5 w-3.5" />
                 <span>2. Preferred Time Slot (12-Hour AM/PM)</span>
               </label>
-              <div className="mt-3 flex flex-wrap gap-2.5">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {TIME_SLOTS.map((slot) => {
                   const slot12 = formatTo12Hour(slot);
                   const active = formatTo12Hour(bookingDraft.timeSlot) === slot12;
@@ -175,7 +175,7 @@ export default function SlotBookingSection({
                       key={slot12}
                       type="button"
                       onClick={() => onUpdateDraft({ timeSlot: slot12 })}
-                      className={`cursor-pointer border px-3.5 py-2 font-mono text-xs transition-all ${
+                      className={`min-h-[44px] cursor-pointer border px-3.5 py-2 font-mono text-xs transition-all ${
                         active
                           ? "border-[#C8A97E] bg-[#C8A97E] font-bold text-[#0B0D10]"
                           : "border-[#2A2E35] bg-[#0B0D10] text-[#F5F5F7] hover:border-[#C8A97E]/60"
@@ -362,7 +362,7 @@ export default function SlotBookingSection({
 
               <button
                 type="submit"
-                className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
+                className="mt-5 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
               >
                 <CreditCard className="h-4 w-4" />
                 <span>Pay {formatInr(advancePaid)} Advance &amp; Lock Slot</span>

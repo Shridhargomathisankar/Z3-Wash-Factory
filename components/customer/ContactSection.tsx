@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   CheckCircle2,
   Clock,
+  Loader2,
   Mail,
   MapPin,
   Phone,
@@ -11,39 +12,67 @@ import {
 } from "lucide-react";
 import { STUDIO_CLOSE_TIME, STUDIO_OPEN_TIME } from "@/data/mockData";
 
-export default function ContactSection() {
+interface ContactSectionProps {
+  onSubmitQuery: (payload: {
+    customerName: string;
+    contactInfo: string;
+    vehiclePlate: string;
+    message: string;
+  }) => Promise<void> | void;
+}
+
+export default function ContactSection({ onSubmitQuery }: ContactSectionProps) {
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [message, setMessage] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [lastSubmittedName, setLastSubmittedName] = useState<string | null>(
+    null
+  );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !contact.trim() || !message.trim()) return;
-    setSubmitted(true);
+
+    const savedName = name.trim();
+    setSubmitting(true);
+    await onSubmitQuery({
+      customerName: savedName,
+      contactInfo: contact.trim(),
+      vehiclePlate: vehicleNumber.trim().toUpperCase(),
+      message: message.trim(),
+    });
+    setSubmitting(false);
+
+    // Reset form cleanly and show crisp confirmation banner
+    setName("");
+    setContact("");
+    setVehicleNumber("");
+    setMessage("");
+    setLastSubmittedName(savedName);
   };
 
   return (
     <section
       id="contact"
-      className="border-t border-[#2A2E35] bg-[#0B0D10] py-24"
+      className="border-t border-[#2A2E35] bg-[#0B0D10] py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left 5 Cols: Chennai Flagship Studio Info */}
           <div className="flex flex-col justify-between lg:col-span-5">
             <div>
               <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
-                04 // CONCIERGE &amp; QUERIES
+                05 // CONCIERGE &amp; QUERIES
               </span>
-              <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F5F7] sm:text-5xl">
                 CHENNAI FLAGSHIP STUDIO
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[#94A3B8]">
                 Have questions on matte PPF safe-washing, ceramic warranty
                 inspections, or fleet memberships? Reach our concierge desk
-                directly.
+                directly—messages appear live in our Factory Portal.
               </p>
             </div>
 
@@ -100,106 +129,96 @@ export default function ContactSection() {
           </div>
 
           {/* Right 7 Cols: Minimal Support Form */}
-          <div className="border border-[#2A2E35] bg-[#14171D] p-6 sm:p-8 lg:col-span-7">
-            {submitted ? (
-              <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center border border-emerald-500/50 bg-emerald-950/40 text-emerald-400">
-                  <CheckCircle2 className="h-7 w-7" />
+          <div className="border border-[#2A2E35] bg-[#14171D] p-5 sm:p-8 lg:col-span-7">
+            {lastSubmittedName && (
+              <div className="mb-5 flex items-start gap-3 border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-300">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <span className="font-semibold">
+                    Query delivered to Z3 Factory Desk, {lastSubmittedName}.
+                  </span>{" "}
+                  Our team has received your message in real time.
                 </div>
-                <span className="mt-4 font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
-                  Query Logged · Ticket #Z3-904
-                </span>
-                <h3 className="mt-2 font-display text-3xl font-bold text-[#F5F5F7]">
-                  REQUEST RECEIVED
-                </h3>
-                <p className="mt-2 max-w-md text-xs leading-relaxed text-[#94A3B8]">
-                  Thank you, {name}. Our Chennai studio concierge will reach out
-                  via <span className="text-[#F5F5F7]">{contact}</span> within
-                  15 minutes.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubmitted(false);
-                    setName("");
-                    setContact("");
-                    setVehicleNumber("");
-                    setMessage("");
-                  }}
-                  className="mt-6 cursor-pointer border border-[#C8A97E] px-5 py-2.5 text-xs font-semibold tracking-[0.14em] text-[#C8A97E] uppercase transition-colors hover:bg-[#C8A97E] hover:text-[#0B0D10]"
-                >
-                  Send Another Query
-                </button>
               </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
-                      Your Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Arvind Natarajan"
-                      className="w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
-                      Phone or Email
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder="+91 98400 12345"
-                      className="w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
-                    />
-                  </div>
-                </div>
+            )}
 
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
-                    Vehicle Number (Optional)
+                    Your Name
                   </label>
                   <input
                     type="text"
-                    value={vehicleNumber}
-                    onChange={(e) =>
-                      setVehicleNumber(e.target.value.toUpperCase())
-                    }
-                    placeholder="TN-07-CM-4821"
-                    className="w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 font-mono text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Arvind Natarajan"
+                    className="min-h-[44px] w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
                   />
                 </div>
-
                 <div>
                   <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
-                    Query Message
+                    Phone or Email
                   </label>
-                  <textarea
+                  <input
+                    type="text"
                     required
-                    rows={4}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Ask about ceramic maintenance, paint correction timelines, or bespoke pickup..."
-                    className="w-full resize-none border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    placeholder="+91 98400 12345"
+                    className="min-h-[44px] w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
                   />
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93]"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Submit Concierge Query</span>
-                </button>
-              </form>
-            )}
+              <div>
+                <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
+                  Vehicle Number (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={vehicleNumber}
+                  onChange={(e) =>
+                    setVehicleNumber(e.target.value.toUpperCase())
+                  }
+                  placeholder="TN-07-CM-4821"
+                  className="min-h-[44px] w-full border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 font-mono text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block font-mono text-[10px] tracking-[0.18em] text-[#94A3B8] uppercase">
+                  Query Message
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Ask about ceramic maintenance, paint correction timelines, or bespoke pickup..."
+                  className="w-full resize-none border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 text-sm text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.16em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93] disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Sending to Studio Desk...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Submit Concierge Query</span>
+                  </>
+                )}
+              </button>
+            </form>
           </div>
         </div>
       </div>
