@@ -39,7 +39,7 @@ export default function QueriesInbox({
       id="queries-inbox"
       className="border-t border-[#2A2E35]/80 bg-transparent py-16 pb-24"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-[1920px] mx-auto px-6 md:px-10 lg:px-12">
         {/* Header */}
         <div className="mb-8 flex flex-col justify-between gap-5 border-b border-[#2A2E35]/80 pb-6 lg:flex-row lg:items-end">
           <div>

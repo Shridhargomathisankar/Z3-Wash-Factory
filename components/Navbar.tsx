@@ -46,7 +46,7 @@ export default function Navbar({
 
   return (
     <header className="relative z-20 w-full border-b border-[#2A2E35] bg-[#0B0D10]/95 backdrop-blur-xl">
-      <div className="w-full max-w-7xl mx-auto flex h-16 items-center justify-between gap-2 px-4 sm:h-20 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-[1920px] mx-auto flex h-16 items-center justify-between gap-2 px-6 sm:h-20 sm:gap-4 md:px-10 lg:px-12">
         {/* Left: Z3 Wash Factory Wordmark */}
         <button
           type="button"

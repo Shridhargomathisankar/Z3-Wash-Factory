@@ -1075,7 +1075,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-[#2A2E35]/80 bg-[#0B0D10]/85 py-10 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-center text-xs text-[#94A3B8] sm:flex-row sm:px-6 sm:text-left lg:px-8">
+        <div className="w-full max-w-[1920px] mx-auto flex flex-col items-center justify-between gap-4 px-6 text-center text-xs text-[#94A3B8] sm:flex-row sm:text-left md:px-10 lg:px-12">
           <div className="flex flex-wrap items-center justify-center gap-3">
             <span className="font-display text-base font-bold tracking-[0.18em] text-[#F5F5F7]">
               Z3 WASH FACTORY

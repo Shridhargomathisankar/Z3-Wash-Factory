@@ -16,7 +16,7 @@ export default function CustomerHero() {
       </div>
 
       {/* Editorial Foreground */}
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      <div className="relative z-10 w-full max-w-[1920px] mx-auto px-6 py-14 sm:py-20 md:px-10 lg:px-12">
         <div className="max-w-2xl">
           <div className="mb-6 inline-flex items-center gap-3 border border-[#2A2E35] bg-[#14171D]/90 px-3.5 py-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-500 animate-hazard" />
