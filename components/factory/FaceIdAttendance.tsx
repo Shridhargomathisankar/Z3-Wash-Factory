@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Camera,
   Car,
   CheckCircle2,
@@ -10,7 +11,9 @@ import {
   LogOut,
   ScanFace,
   ShieldCheck,
+  Upload,
   UserCheck,
+  UserPlus,
   Video,
   VideoOff,
 } from "lucide-react";
@@ -23,20 +26,32 @@ import {
   StaffMember,
   formatTo12Hour,
 } from "@/data/mockData";
-import { uploadImageToCarScans } from "@/lib/supabaseClient";
+import {
+  uploadImageToCarScans,
+  uploadImageToEmployeeFaces,
+} from "@/lib/supabaseClient";
 
 type FaceIdSpace = "attendance" | "stage_update";
+type SpaceAMode = "scan" | "register";
 
 interface FaceIdAttendanceProps {
   staff: StaffMember[];
   jobCards: JobCard[];
+  onRegisterEmployee: (payload: {
+    name: string;
+    role: string;
+    assignedBay: string;
+    photoUrl: string;
+  }) => Promise<void> | void;
   onVerifyAttendanceCheckIn: (payload: {
     staffId?: string;
+    supabaseId?: string;
     employeeName: string;
     role: string;
     bay: string;
     checkInTime: string;
     snapshotUrl: string | null;
+    confidence?: number;
   }) => Promise<void> | void;
   onAdvanceStageWithFaceId: (payload: {
     jobId: string;
@@ -47,9 +62,11 @@ interface FaceIdAttendanceProps {
   }) => Promise<void> | void;
   onUpdateStaffStatus: (staffId: string, status: ShiftStatus) => void;
   onUpdateStaffBay: (staffId: string, bay: string) => void;
+  onShowToast?: (msg: string) => void;
 }
 
 const STATUS_STYLE: Record<ShiftStatus, string> = {
+  Absent: "border-rose-500/35 bg-rose-950/25 text-rose-300",
   Present: "border-emerald-500/40 bg-emerald-950/30 text-emerald-300",
   "On Break": "border-amber-500/40 bg-amber-950/30 text-amber-300",
   "Off Shift": "border-[#2A2E35] bg-[#0B0D10] text-[#94A3B8]",
@@ -58,32 +75,35 @@ const STATUS_STYLE: Record<ShiftStatus, string> = {
 export default function FaceIdAttendance({
   staff,
   jobCards,
+  onRegisterEmployee,
   onVerifyAttendanceCheckIn,
   onAdvanceStageWithFaceId,
   onUpdateStaffStatus,
   onUpdateStaffBay,
+  onShowToast,
 }: FaceIdAttendanceProps) {
   const [activeSpace, setActiveSpace] = useState<FaceIdSpace>("attendance");
+  const [spaceAMode, setSpaceAMode] = useState<SpaceAMode>("scan");
 
-  // Space A: Staff Attendance State
-  const defaultOffShift =
-    staff.find((s) => s.status === "Off Shift") ?? staff[0];
-  const [selectedStaffId, setSelectedStaffId] = useState<string>(
-    defaultOffShift?.id ?? ""
-  );
-  const [customEntryMode, setCustomEntryMode] = useState<boolean>(false);
-  const [employeeNameInput, setEmployeeNameInput] = useState<string>(
-    defaultOffShift?.name ?? ""
-  );
-  const [employeeRoleInput, setEmployeeRoleInput] = useState<string>(
-    defaultOffShift?.role ?? "Detailing Technician"
-  );
-  const [attendanceBay, setAttendanceBay] = useState<string>(
-    defaultOffShift?.assignedBay ?? "BAY 05"
-  );
+  // Space A: Face Scan Clock-In State
+  const [matchTargetId, setMatchTargetId] = useState<string>("AUTO");
+  const [attendanceBay, setAttendanceBay] = useState<string>("BAY 01");
   const [verifyingAttendance, setVerifyingAttendance] =
     useState<boolean>(false);
   const [attendanceBanner, setAttendanceBanner] = useState<string | null>(null);
+  const [attendanceWarning, setAttendanceWarning] = useState<string | null>(
+    null
+  );
+
+  // Space A: Register New Employee Face State
+  const [regName, setRegName] = useState<string>("");
+  const [regRole, setRegRole] = useState<string>("Detailing Technician");
+  const [regBay, setRegBay] = useState<string>("BAY 01");
+  const [regPhotoBlob, setRegPhotoBlob] = useState<Blob | File | null>(null);
+  const [regPreviewUrl, setRegPreviewUrl] = useState<string | null>(null);
+  const [isRegistering, setIsRegistering] = useState<boolean>(false);
+  const [regError, setRegError] = useState<string | null>(null);
+  const regFileInputRef = useRef<HTMLInputElement>(null);
 
   // Space B: Car Stage Update State
   const defaultJob =
@@ -97,7 +117,7 @@ export default function FaceIdAttendance({
   const [verifyingStage, setVerifyingStage] = useState<boolean>(false);
   const [stageBanner, setStageBanner] = useState<string | null>(null);
 
-  // Shared WebRTC Camera Management (Strictly stops tracks on space switch or unmount)
+  // Shared WebRTC Camera Management (Strictly stops tracks on space/mode switch or unmount)
   const [webcamActive, setWebcamActive] = useState<boolean>(false);
   const [webcamError, setWebcamError] = useState<string | null>(null);
   const videoRefA = useRef<HTMLVideoElement>(null);
@@ -128,6 +148,15 @@ export default function FaceIdAttendance({
     stopAllCameraTracks();
     setWebcamError(null);
     setActiveSpace(space);
+  };
+
+  const handleSwitchSpaceAMode = (mode: SpaceAMode) => {
+    if (mode === spaceAMode) return;
+    stopAllCameraTracks();
+    setWebcamError(null);
+    setAttendanceWarning(null);
+    setRegError(null);
+    setSpaceAMode(mode);
   };
 
   const toggleWebcam = async (targetSpace: FaceIdSpace) => {
@@ -210,42 +239,201 @@ export default function FaceIdAttendance({
     return { blob, dataUrl };
   };
 
-  // Space A Handler: Attendance Only (Does NOT touch bookings/stages)
+  const registeredWithFaces = staff.filter(
+    (emp) => Boolean(emp.photoUrl && emp.photoUrl.trim().length > 0)
+  );
+
+  // Space A Handler 1: Register New Employee Face (`employee-faces` bucket + `employees` table as Absent)
+  const handleRegistrationFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRegError(null);
+    setRegPhotoBlob(file);
+    setRegPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleCaptureRegistrationFromWebcam = async () => {
+    if (!webcamActive || !videoRefA.current || videoRefA.current.readyState < 2) {
+      setRegError("Enable webcam first to capture employee registration photo.");
+      return;
+    }
+    const { blob, dataUrl } = await captureSnapshotBlob(
+      regName.trim() || "New Employee",
+      "FACE REGISTRATION",
+      videoRefA.current
+    );
+    setRegError(null);
+    setRegPhotoBlob(blob);
+    setRegPreviewUrl(dataUrl);
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = regName.trim();
+    const cleanRole = regRole.trim() || "Detailing Technician";
+
+    if (!cleanName) {
+      setRegError("Enter the employee's full name.");
+      return;
+    }
+    if (!regPhotoBlob) {
+      setRegError("Upload a clear face photo or capture one from the webcam.");
+      return;
+    }
+
+    setIsRegistering(true);
+    setRegError(null);
+
+    const { publicUrl, error: uploadError } = await uploadImageToEmployeeFaces(
+      regPhotoBlob,
+      `${cleanName.toLowerCase().replace(/\s+/g, "-")}.png`
+    );
+
+    const finalPhotoUrl = publicUrl || regPreviewUrl || "";
+    if (uploadError && !regPreviewUrl) {
+      setRegError(`Upload failed: ${uploadError}`);
+      setIsRegistering(false);
+      return;
+    }
+
+    await onRegisterEmployee({
+      name: cleanName,
+      role: cleanRole,
+      assignedBay: regBay,
+      photoUrl: finalPhotoUrl,
+    });
+
+    setIsRegistering(false);
+    setRegName("");
+    setRegRole("Detailing Technician");
+    setRegPhotoBlob(null);
+    setRegPreviewUrl(null);
+    setAttendanceBanner(
+      `${cleanName} registered (${regBay}) with status Absent. Ready for Face ID clock-in.`
+    );
+    handleSwitchSpaceAMode("scan");
+  };
+
+  // Space A Handler 2: Real OpenRouter Face ID Match Verification
   const handleAttendanceSubmit = async () => {
-    const cleanName = employeeNameInput.trim() || "Z3 Technician";
-    const cleanRole = employeeRoleInput.trim() || "Detailing Specialist";
+    setAttendanceBanner(null);
+    setAttendanceWarning(null);
+
+    if (registeredWithFaces.length === 0) {
+      const msg =
+        "No registered employee face photos yet. Register an employee photo first.";
+      setAttendanceWarning(msg);
+      onShowToast?.(`Warning: ${msg}`);
+      return;
+    }
+
+    if (!webcamActive || !videoRefA.current || videoRefA.current.readyState < 2) {
+      const msg = "Enable webcam first to scan a live face for verification.";
+      setAttendanceWarning(msg);
+      onShowToast?.(`Warning: ${msg}`);
+      return;
+    }
+
+    const candidatesPool =
+      matchTargetId === "AUTO"
+        ? registeredWithFaces
+        : registeredWithFaces.filter((emp) => emp.id === matchTargetId);
+
+    if (candidatesPool.length === 0) {
+      const msg = "Selected employee has no registered face photo yet.";
+      setAttendanceWarning(msg);
+      onShowToast?.(`Warning: ${msg}`);
+      return;
+    }
 
     setVerifyingAttendance(true);
-    setAttendanceBanner(null);
 
     const checkInTime = formatTo12Hour(new Date());
     const { blob, dataUrl } = await captureSnapshotBlob(
-      cleanName,
-      `CLOCK IN · ${checkInTime}`,
+      "LIVE SCAN",
+      `FACE ID CHECK · ${checkInTime}`,
       videoRefA.current
     );
 
-    const { publicUrl } = await uploadImageToCarScans(
-      blob,
-      "attendance",
-      `attendance-${Date.now()}.png`
-    );
+    try {
+      const res = await fetch("/api/verify-face", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          snapshotDataUrl: dataUrl,
+          candidates: candidatesPool.map((emp) => ({
+            id: emp.id,
+            name: emp.name,
+            photoUrl: emp.photoUrl,
+          })),
+        }),
+      });
 
-    const snapshotUrl = publicUrl ?? dataUrl;
+      const verifyData = (await res.json()) as {
+        matched?: boolean;
+        confidence?: number;
+        employeeName?: string;
+        matchedId?: string | null;
+        error?: string;
+        reason?: string;
+      };
 
-    await onVerifyAttendanceCheckIn({
-      staffId: customEntryMode ? undefined : selectedStaffId,
-      employeeName: cleanName,
-      role: cleanRole,
-      bay: attendanceBay,
-      checkInTime,
-      snapshotUrl,
-    });
+      if (!res.ok) {
+        const errMsg =
+          verifyData.error || "Face verification service unavailable.";
+        setAttendanceWarning(errMsg);
+        onShowToast?.(`Warning: ${errMsg}`);
+        setVerifyingAttendance(false);
+        return;
+      }
 
-    setVerifyingAttendance(false);
-    setAttendanceBanner(
-      `${cleanName} (${cleanRole}) clocked in as Present at ${checkInTime} (${attendanceBay}).`
-    );
+      if (!verifyData.matched) {
+        const mismatchMsg = "Face did not match any registered employee photo";
+        setAttendanceWarning(mismatchMsg);
+        onShowToast?.(mismatchMsg);
+        setVerifyingAttendance(false);
+        return;
+      }
+
+      const matchedEmp =
+        candidatesPool.find(
+          (emp) =>
+            emp.id === verifyData.matchedId ||
+            emp.name.toLowerCase() ===
+              (verifyData.employeeName ?? "").toLowerCase()
+        ) ?? candidatesPool[0];
+
+      const { publicUrl } = await uploadImageToCarScans(
+        blob,
+        "attendance",
+        `attendance-${matchedEmp.name.toLowerCase().replace(/\s+/g, "-")}.png`
+      );
+
+      const snapshotUrl = publicUrl ?? dataUrl;
+      const targetBay =
+        matchTargetId === "AUTO" ? matchedEmp.assignedBay : attendanceBay;
+
+      await onVerifyAttendanceCheckIn({
+        staffId: matchedEmp.id,
+        supabaseId: matchedEmp.supabaseId,
+        employeeName: matchedEmp.name,
+        role: matchedEmp.role,
+        bay: targetBay,
+        checkInTime,
+        snapshotUrl,
+        confidence: verifyData.confidence ?? 95,
+      });
+
+      setAttendanceBanner(
+        `Verified: ${matchedEmp.name} (${verifyData.confidence ?? 95}% match) marked Present at ${checkInTime}.`
+      );
+    } catch {
+      const errMsg = "Face did not match any registered employee photo";
+      setAttendanceWarning(errMsg);
+      onShowToast?.(errMsg);
+    } finally {
+      setVerifyingAttendance(false);
+    }
   };
 
   // Space B Handler: Advance Car Stage Only
@@ -294,7 +482,7 @@ export default function FaceIdAttendance({
     );
   };
 
-  const activeTechnicians = staff.filter((s) => s.status !== "Off Shift");
+  const presentStaffCount = staff.filter((s) => s.status === "Present").length;
 
   return (
     <section
@@ -350,16 +538,16 @@ export default function FaceIdAttendance({
           </div>
         </div>
 
-        {/* SPACE A: STAFF ATTENDANCE (Clock In / Clock Out — Does NOT modify car bookings) */}
+        {/* SPACE A: STAFF ATTENDANCE (Register Employee Face + Real OpenRouter Face ID Match) */}
         {activeSpace === "attendance" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
-            {/* Left 5 Cols: Attendance Webcam Kiosk */}
+            {/* Left 5 Cols: Scan Mode vs Register Employee Mode */}
             <div className="lg:col-span-5 w-full min-w-0 flex flex-col justify-between border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
               <div>
-                <div className="flex items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
                   <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#C8A97E] uppercase">
                     <Camera className="h-3.5 w-3.5 shrink-0" />
-                    Space A · Shift Attendance Kiosk
+                    Space A · Biometric Attendance
                   </span>
                   <button
                     type="button"
@@ -380,6 +568,34 @@ export default function FaceIdAttendance({
                   </button>
                 </div>
 
+                {/* Sub-panel Switcher: Scan vs Register */}
+                <div className="mt-4 grid grid-cols-2 border border-[#2A2E35] bg-[#0B0D10] p-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchSpaceAMode("scan")}
+                    className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.1em] uppercase transition-all ${
+                      spaceAMode === "scan"
+                        ? "bg-[#C8A97E] text-[#0B0D10]"
+                        : "text-[#94A3B8] hover:text-[#F5F5F7]"
+                    }`}
+                  >
+                    <ScanFace className="h-3.5 w-3.5 shrink-0" />
+                    <span>Scan Face ID</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchSpaceAMode("register")}
+                    className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.1em] uppercase transition-all ${
+                      spaceAMode === "register"
+                        ? "bg-[#C8A97E] text-[#0B0D10]"
+                        : "text-[#94A3B8] hover:text-[#F5F5F7]"
+                    }`}
+                  >
+                    <UserPlus className="h-3.5 w-3.5 shrink-0" />
+                    <span>Register Face</span>
+                  </button>
+                </div>
+
                 {/* Live Webcam Feed A */}
                 <div className="relative mt-4 flex aspect-video w-full rounded-xl overflow-hidden flex-col items-center justify-center border border-[#2A2E35] bg-[#0B0D10]">
                   <video
@@ -396,22 +612,24 @@ export default function FaceIdAttendance({
                   <div className="pointer-events-none absolute bottom-3 left-3 h-5 w-5 border-b-2 border-l-2 border-[#C8A97E]" />
                   <div className="pointer-events-none absolute right-3 bottom-3 h-5 w-5 border-r-2 border-b-2 border-[#C8A97E]" />
 
-                  {verifyingAttendance && (
+                  {(verifyingAttendance || isRegistering) && (
                     <div className="pointer-events-none absolute right-0 left-0 h-[2px] bg-[#C8A97E] shadow-[0_0_18px_3px_rgba(200,169,126,0.7)] animate-scan-beam" />
                   )}
 
                   {!webcamActive && (
-                    <>
-                      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#C8A97E]/70 bg-[#14171D]">
-                        <ScanFace className="h-8 w-8 text-[#C8A97E]" />
+                    <div className="px-4 text-center">
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#C8A97E]/70 bg-[#14171D]">
+                        <ScanFace className="h-7 w-7 text-[#C8A97E]" />
                       </div>
-                      <div className="mt-3 text-sm font-semibold text-[#F5F5F7]">
-                        {employeeNameInput || "Select or Enter Employee"}
+                      <div className="mt-3 text-xs font-semibold text-[#F5F5F7]">
+                        {spaceAMode === "register"
+                          ? "Enable Webcam or Upload Photo Below"
+                          : "Enable Webcam for Live Face Match"}
                       </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-[#C8A97E]">
-                        ATTENDANCE ONLY · NO BAY BOOKING CHANGES
+                      <div className="mt-1 font-mono text-[10px] text-[#C8A97E]">
+                        {registeredWithFaces.length} REGISTERED FACE PROFILES
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
 
@@ -421,217 +639,326 @@ export default function FaceIdAttendance({
                   </p>
                 )}
 
-                {/* Employee Name, Role & Assigned Bay */}
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
-                      Employee Profile
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setCustomEntryMode((v) => !v)}
-                      className="cursor-pointer font-mono text-[10px] text-[#C8A97E] underline-offset-2 hover:underline"
-                    >
-                      {customEntryMode
-                        ? "Choose from Roster"
-                        : "+ Enter Custom Name"}
-                    </button>
-                  </div>
-
-                  {customEntryMode ? (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <input
-                        type="text"
-                        value={employeeNameInput}
-                        onChange={(e) => setEmployeeNameInput(e.target.value)}
-                        placeholder="Employee Full Name"
-                        className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
-                      />
-                      <input
-                        type="text"
-                        value={employeeRoleInput}
-                        onChange={(e) => setEmployeeRoleInput(e.target.value)}
-                        placeholder="Role (e.g., Foam Detailer)"
-                        className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
-                      />
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {spaceAMode === "scan" ? (
+                  /* MODE 1: SCAN FACE ID TO CLOCK IN */
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <label className="mb-1.5 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                        Verify Against Registered Face
+                      </label>
                       <select
-                        value={selectedStaffId}
+                        value={matchTargetId}
                         onChange={(e) => {
+                          setMatchTargetId(e.target.value);
                           const emp = staff.find(
                             (s) => s.id === e.target.value
                           );
-                          setSelectedStaffId(e.target.value);
-                          if (emp) {
-                            setEmployeeNameInput(emp.name);
-                            setEmployeeRoleInput(emp.role);
-                            setAttendanceBay(emp.assignedBay);
-                          }
+                          if (emp) setAttendanceBay(emp.assignedBay);
                         }}
                         className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
                       >
-                        {staff.map((emp) => (
+                        <option value="AUTO">
+                          Auto-Match All Registered Faces (
+                          {registeredWithFaces.length})
+                        </option>
+                        {registeredWithFaces.map((emp) => (
                           <option key={emp.id} value={emp.id}>
-                            {emp.name} ({emp.status})
+                            {emp.name} — {emp.assignedBay} ({emp.status})
                           </option>
                         ))}
                       </select>
-
-                      <input
-                        type="text"
-                        value={employeeRoleInput}
-                        onChange={(e) => setEmployeeRoleInput(e.target.value)}
-                        aria-label="Employee Role"
-                        className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#94A3B8] outline-none focus:border-[#C8A97E]"
-                      />
                     </div>
-                  )}
 
-                  <div>
-                    <label className="mb-1.5 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
-                      Assigned Bay
-                    </label>
-                    <select
-                      value={attendanceBay}
-                      onChange={(e) => setAttendanceBay(e.target.value)}
-                      className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 font-mono text-xs text-[#C8A97E] outline-none focus:border-[#C8A97E]"
-                    >
-                      {BAY_OPTIONS.map((bay) => (
-                        <option key={bay} value={bay}>
-                          {bay}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
+                    {matchTargetId !== "AUTO" && (
+                      <div>
+                        <label className="mb-1.5 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                          Assigned Bay
+                        </label>
+                        <select
+                          value={attendanceBay}
+                          onChange={(e) => setAttendanceBay(e.target.value)}
+                          className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 font-mono text-xs text-[#C8A97E] outline-none focus:border-[#C8A97E]"
+                        >
+                          {BAY_OPTIONS.map((bay) => (
+                            <option key={bay} value={bay}>
+                              {bay}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
 
-              <div className="mt-5">
-                {attendanceBanner && (
-                  <div className="mb-3 flex items-center gap-2 border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{attendanceBanner}</span>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleAttendanceSubmit}
-                  disabled={verifyingAttendance}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.14em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93] disabled:opacity-70"
-                >
-                  {verifyingAttendance ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Verifying Face ID &amp; Clocking In...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-4 w-4" />
-                      <span>Verify Face ID &amp; Check In</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Right 7 Cols: Live Attendance Roster (Clock In / Clock Out) */}
-            <div className="lg:col-span-7 w-full min-w-0 border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
-              <div className="mb-4 flex items-center justify-between border-b border-[#2A2E35] pb-3.5">
-                <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
-                  Today&apos;s Shift Roster ({activeTechnicians.length} /{" "}
-                  {staff.length} On Shift)
-                </span>
-                <span className="font-mono text-[10px] text-[#94A3B8]">
-                  12-HR AM/PM · ATTENDANCE TABLE
-                </span>
-              </div>
-
-              <div className="grid max-h-[470px] grid-cols-1 gap-2.5 overflow-y-auto pr-1">
-                {staff.map((emp) => (
-                  <div
-                    key={emp.id}
-                    className="flex flex-col justify-between gap-3 border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 sm:flex-row sm:items-center"
-                  >
-                    <div className="flex items-center gap-3">
-                      {emp.snapshotUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={emp.snapshotUrl}
-                          alt={emp.name}
-                          className="h-9 w-9 shrink-0 border border-[#C8A97E] object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#C8A97E]/50 bg-[#14171D] font-mono text-xs font-bold text-[#C8A97E]">
-                          {emp.initials}
+                    <div className="mt-4">
+                      {attendanceBanner && (
+                        <div className="mb-3 flex items-center gap-2 border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>{attendanceBanner}</span>
                         </div>
                       )}
+
+                      {attendanceWarning && (
+                        <div className="mb-3 flex items-center gap-2 border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          <span>{attendanceWarning}</span>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleAttendanceSubmit}
+                        disabled={verifyingAttendance}
+                        className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.14em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93] disabled:opacity-70"
+                      >
+                        {verifyingAttendance ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Comparing Against Registered Faces...</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="h-4 w-4" />
+                            <span>Verify Face ID &amp; Check In</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* MODE 2: REGISTER NEW EMPLOYEE FACE */
+                  <form onSubmit={handleRegisterSubmit} className="mt-4 space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#F5F5F7]">
-                          {emp.name}
-                        </div>
-                        <div className="text-[11px] text-[#94A3B8]">
-                          {emp.role}
-                        </div>
+                        <label className="mb-1 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                          Employee Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={regName}
+                          onChange={(e) => setRegName(e.target.value)}
+                          placeholder="e.g., Vignesh Prabhu"
+                          className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                          Role
+                        </label>
+                        <input
+                          type="text"
+                          value={regRole}
+                          onChange={(e) => setRegRole(e.target.value)}
+                          placeholder="Detailing Technician"
+                          className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 text-xs text-[#F5F5F7] outline-none focus:border-[#C8A97E]"
+                        />
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#94A3B8]">
-                        <Clock className="h-3 w-3 text-[#C8A97E]" />
-                        {emp.checkedInAt
-                          ? formatTo12Hour(emp.checkedInAt)
-                          : "Not Clocked In"}
-                      </span>
-
+                    <div>
+                      <label className="mb-1 block font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                        Assigned Bay
+                      </label>
                       <select
-                        aria-label={`Bay for ${emp.name}`}
-                        value={emp.assignedBay}
-                        onChange={(e) =>
-                          onUpdateStaffBay(emp.id, e.target.value)
-                        }
-                        className="border border-[#2A2E35] bg-[#14171D] px-2 py-1 font-mono text-[10px] text-[#C8A97E] outline-none focus:border-[#C8A97E]"
+                        value={regBay}
+                        onChange={(e) => setRegBay(e.target.value)}
+                        className="w-full border border-[#2A2E35] bg-[#0B0D10] px-3 py-2.5 font-mono text-xs text-[#C8A97E] outline-none focus:border-[#C8A97E]"
                       >
-                        {BAY_OPTIONS.map((b) => (
-                          <option key={b} value={b}>
-                            {b}
+                        {BAY_OPTIONS.map((bay) => (
+                          <option key={bay} value={bay}>
+                            {bay}
                           </option>
                         ))}
                       </select>
+                    </div>
 
-                      <select
-                        aria-label={`Shift status for ${emp.name}`}
-                        value={emp.status}
-                        onChange={(e) =>
-                          onUpdateStaffStatus(
-                            emp.id,
-                            e.target.value as ShiftStatus
-                          )
-                        }
-                        className={`border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase outline-none ${STATUS_STYLE[emp.status]}`}
-                      >
-                        <option value="Present">Present</option>
-                        <option value="On Break">On Break</option>
-                        <option value="Off Shift">Off Shift</option>
-                      </select>
+                    {/* Photo Source: Upload OR Capture from Webcam */}
+                    <div className="space-y-2 border border-[#2A2E35] bg-[#0B0D10] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                          Reference Face Photo
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            ref={regFileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleRegistrationFile}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => regFileInputRef.current?.click()}
+                            className="inline-flex cursor-pointer items-center gap-1.5 border border-[#2A2E35] bg-[#14171D] px-2.5 py-1.5 font-mono text-[10px] text-[#F5F5F7] hover:border-[#C8A97E] hover:text-[#C8A97E]"
+                          >
+                            <Upload className="h-3 w-3" />
+                            <span>Upload Photo</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCaptureRegistrationFromWebcam}
+                            className="inline-flex cursor-pointer items-center gap-1.5 border border-[#C8A97E]/60 bg-[#14171D] px-2.5 py-1.5 font-mono text-[10px] text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#0B0D10]"
+                          >
+                            <Camera className="h-3 w-3" />
+                            <span>Capture Webcam</span>
+                          </button>
+                        </div>
+                      </div>
 
-                      {emp.status !== "Off Shift" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateStaffStatus(emp.id, "Off Shift")
-                          }
-                          title="Clock Out"
-                          className="cursor-pointer border border-[#2A2E35] bg-[#14171D] p-1 text-[#94A3B8] transition-colors hover:border-[#C8A97E] hover:text-[#C8A97E]"
-                        >
-                          <LogOut className="h-3 w-3" />
-                        </button>
+                      {regPreviewUrl && (
+                        <div className="flex items-center gap-3 pt-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={regPreviewUrl}
+                            alt="Registration Preview"
+                            className="h-12 w-12 border border-[#C8A97E] object-cover"
+                          />
+                          <span className="font-mono text-[10px] text-emerald-300">
+                            Face photo ready for `employee-faces` upload
+                          </span>
+                        </div>
                       )}
                     </div>
-                  </div>
-                ))}
+
+                    {regError && (
+                      <div className="flex items-center gap-2 border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        <span>{regError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isRegistering}
+                      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E] bg-[#C8A97E] py-3.5 text-xs font-bold tracking-[0.14em] text-[#0B0D10] uppercase transition-all hover:bg-[#D9BC93] disabled:opacity-70"
+                    >
+                      {isRegistering ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Saving to employee-faces...</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="h-4 w-4" />
+                          <span>Register Employee (Default Absent)</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+
+            {/* Right 7 Cols: Registered Employee Roster (Default Absent -> Verified Present) */}
+            <div className="lg:col-span-7 w-full min-w-0 border border-[#2A2E35]/80 bg-[#14171D]/75 p-6 backdrop-blur-md">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2E35] pb-3.5">
+                <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
+                  Registered Employee Roster ({presentStaffCount} /{" "}
+                  {staff.length} Present Today)
+                </span>
+                <span className="font-mono text-[10px] text-[#94A3B8]">
+                  12-HR AM/PM · EMPLOYEES TABLE
+                </span>
+              </div>
+
+              <div className="grid max-h-[540px] grid-cols-1 gap-2.5 overflow-y-auto pr-1">
+                {staff.map((emp) => {
+                  const thumb = emp.photoUrl || emp.snapshotUrl;
+                  return (
+                    <div
+                      key={emp.id}
+                      className="flex flex-col justify-between gap-3 border border-[#2A2E35] bg-[#0B0D10] px-4 py-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-center gap-3">
+                        {thumb ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={thumb}
+                            alt={emp.name}
+                            className={`h-10 w-10 shrink-0 border object-cover ${
+                              emp.status === "Present"
+                                ? "border-emerald-400"
+                                : "border-[#2A2E35]"
+                            }`}
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#C8A97E]/50 bg-[#14171D] font-mono text-xs font-bold text-[#C8A97E]">
+                            {emp.initials}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-[#F5F5F7]">
+                              {emp.name}
+                            </span>
+                            {emp.photoUrl && (
+                              <span className="border border-[#C8A97E]/40 bg-[#14171D] px-1.5 py-0.5 font-mono text-[9px] text-[#C8A97E]">
+                                FACE ID READY
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#94A3B8]">
+                            {emp.role}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#94A3B8]">
+                          <Clock className="h-3 w-3 text-[#C8A97E]" />
+                          {emp.status === "Present" && emp.checkedInAt
+                            ? formatTo12Hour(emp.checkedInAt)
+                            : "Not Clocked In"}
+                        </span>
+
+                        <select
+                          aria-label={`Bay for ${emp.name}`}
+                          value={emp.assignedBay}
+                          onChange={(e) =>
+                            onUpdateStaffBay(emp.id, e.target.value)
+                          }
+                          className="border border-[#2A2E35] bg-[#14171D] px-2 py-1 font-mono text-[10px] text-[#C8A97E] outline-none focus:border-[#C8A97E]"
+                        >
+                          {BAY_OPTIONS.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label={`Shift status for ${emp.name}`}
+                          value={emp.status}
+                          onChange={(e) =>
+                            onUpdateStaffStatus(
+                              emp.id,
+                              e.target.value as ShiftStatus
+                            )
+                          }
+                          className={`border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase outline-none ${STATUS_STYLE[emp.status]}`}
+                        >
+                          <option value="Absent">Absent</option>
+                          <option value="Present">Present</option>
+                          <option value="On Break">On Break</option>
+                          <option value="Off Shift">Off Shift</option>
+                        </select>
+
+                        {emp.status === "Present" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStaffStatus(emp.id, "Off Shift")
+                            }
+                            title="Clock Out"
+                            className="cursor-pointer border border-[#2A2E35] bg-[#14171D] p-1 text-[#94A3B8] transition-colors hover:border-[#C8A97E] hover:text-[#C8A97E]"
+                          >
+                            <LogOut className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

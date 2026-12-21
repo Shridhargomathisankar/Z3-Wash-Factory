@@ -32,7 +32,19 @@ alter table public.bookings add column if not exists vehicle_plate text;
 alter table public.bookings add column if not exists status_message text;
 alter table public.bookings add column if not exists status_updated_at text;
 
--- 2. Attendance Table (Factory Portal Face ID Employee Check-In)
+-- 2. Employees Registry Table (Factory Portal Space A — Default Absent)
+create table if not exists public.employees (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  role text not null default 'Detailing Technician',
+  assigned_bay text not null default 'BAY 01',
+  photo_url text,
+  today_status text not null default 'Absent',
+  last_check_in text,
+  created_at timestamptz not null default now()
+);
+
+-- 3. Attendance Table (Factory Portal Face ID Employee Check-In Logs)
 create table if not exists public.attendance (
   id uuid primary key default gen_random_uuid(),
   employee_id text,
@@ -58,8 +70,25 @@ create table if not exists public.queries (
 
 -- 4. Enable Row Level Security + Demo Prototype Policies
 alter table public.bookings enable row level security;
+alter table public.employees enable row level security;
 alter table public.attendance enable row level security;
 alter table public.queries enable row level security;
+
+drop policy if exists "Allow public read employees" on public.employees;
+create policy "Allow public read employees"
+  on public.employees for select
+  using (true);
+
+drop policy if exists "Allow public insert employees" on public.employees;
+create policy "Allow public insert employees"
+  on public.employees for insert
+  with check (true);
+
+drop policy if exists "Allow public update employees" on public.employees;
+create policy "Allow public update employees"
+  on public.employees for update
+  using (true)
+  with check (true);
 
 drop policy if exists "Allow public read bookings" on public.bookings;
 create policy "Allow public read bookings"
@@ -109,9 +138,13 @@ create policy "Allow public update queries"
   using (true)
   with check (true);
 
--- 4. Public Storage Bucket `car-scans` for dirt photos & Face ID snapshots
+-- 5. Public Storage Buckets `car-scans` & `employee-faces`
 insert into storage.buckets (id, name, public)
 values ('car-scans', 'car-scans', true)
+on conflict (id) do update set public = true;
+
+insert into storage.buckets (id, name, public)
+values ('employee-faces', 'employee-faces', true)
 on conflict (id) do update set public = true;
 
 drop policy if exists "Public read car-scans" on storage.objects;
@@ -129,7 +162,23 @@ create policy "Public update car-scans"
   on storage.objects for update
   using (bucket_id = 'car-scans');
 
--- 6. Enable Realtime Replication for Live Bay, Attendance & Queries Updates
+drop policy if exists "Public read employee-faces" on storage.objects;
+create policy "Public read employee-faces"
+  on storage.objects for select
+  using (bucket_id = 'employee-faces');
+
+drop policy if exists "Public upload employee-faces" on storage.objects;
+create policy "Public upload employee-faces"
+  on storage.objects for insert
+  with check (bucket_id = 'employee-faces');
+
+drop policy if exists "Public update employee-faces" on storage.objects;
+create policy "Public update employee-faces"
+  on storage.objects for update
+  using (bucket_id = 'employee-faces');
+
+-- 6. Enable Realtime Replication for Live Bay, Employees, Attendance & Queries Updates
 alter publication supabase_realtime add table public.bookings;
+alter publication supabase_realtime add table public.employees;
 alter publication supabase_realtime add table public.attendance;
 alter publication supabase_realtime add table public.queries;

@@ -7,7 +7,7 @@ export type BayStage =
   | "polishing"
   | "qc"
   | "ready";
-export type ShiftStatus = "Present" | "On Break" | "Off Shift";
+export type ShiftStatus = "Absent" | "Present" | "On Break" | "Off Shift";
 export type PaymentStatus = "advance_paid" | "Paid";
 export type DirtSeverity = "Light" | "Moderate" | "Heavy";
 export type QueryStatus = "New" | "Replied" | "Resolved";
@@ -69,6 +69,7 @@ export interface AddOnItem {
 
 export interface StaffMember {
   id: string;
+  supabaseId?: string;
   name: string;
   role: string;
   initials: string;
@@ -76,6 +77,7 @@ export interface StaffMember {
   status: ShiftStatus;
   checkedInAt: string | null;
   faceIdConfidence: number;
+  photoUrl?: string | null;
   snapshotUrl?: string | null;
 }
 
@@ -446,9 +448,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Lead Paint Correction Specialist",
     initials: "KS",
     assignedBay: "BAY 01",
-    status: "Present",
-    checkedInAt: formatTo12Hour("08:04"),
-    faceIdConfidence: 99.6,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-102",
@@ -456,9 +458,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Interior & Steam Technician",
     initials: "AM",
     assignedBay: "BAY 02",
-    status: "Present",
-    checkedInAt: formatTo12Hour("08:11"),
-    faceIdConfidence: 99.1,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-103",
@@ -466,9 +468,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Optical QC Inspector",
     initials: "PV",
     assignedBay: "BAY 03",
-    status: "Present",
-    checkedInAt: formatTo12Hour("08:18"),
-    faceIdConfidence: 99.4,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-104",
@@ -476,9 +478,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Foam & Ceramic Detailer",
     initials: "DR",
     assignedBay: "BAY 04",
-    status: "Present",
-    checkedInAt: formatTo12Hour("08:25"),
-    faceIdConfidence: 98.9,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-105",
@@ -486,9 +488,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Headlight Restoration Tech",
     initials: "SK",
     assignedBay: "BAY 05",
-    status: "Present",
-    checkedInAt: formatTo12Hour("08:40"),
-    faceIdConfidence: 99.2,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-106",
@@ -496,9 +498,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Wheel & Underbody Tech",
     initials: "NK",
     assignedBay: "BAY 02",
-    status: "Present",
-    checkedInAt: formatTo12Hour("09:02"),
-    faceIdConfidence: 98.7,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-107",
@@ -506,9 +508,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Showroom Bay Supervisor",
     initials: "HB",
     assignedBay: "BAY 01",
-    status: "Present",
-    checkedInAt: formatTo12Hour("07:55"),
-    faceIdConfidence: 99.8,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-108",
@@ -516,9 +518,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Ozone & Leather Care Tech",
     initials: "RR",
     assignedBay: "BAY 03",
-    status: "Present",
-    checkedInAt: formatTo12Hour("09:15"),
-    faceIdConfidence: 99.0,
+    status: "Absent",
+    checkedInAt: null,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-109",
@@ -526,9 +528,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Senior Machine Polisher",
     initials: "VK",
     assignedBay: "BAY 05",
-    status: "Off Shift",
+    status: "Absent",
     checkedInAt: null,
-    faceIdConfidence: 99.5,
+    faceIdConfidence: 0,
   },
   {
     id: "EMP-110",
@@ -536,9 +538,9 @@ export const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     role: "Evening QC Specialist",
     initials: "SN",
     assignedBay: "BAY 06",
-    status: "Off Shift",
+    status: "Absent",
     checkedInAt: null,
-    faceIdConfidence: 99.3,
+    faceIdConfidence: 0,
   },
 ];
 

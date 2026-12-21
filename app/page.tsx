@@ -80,14 +80,15 @@ interface SupabaseBookingRow {
   created_at?: string;
 }
 
-interface SupabaseAttendanceRow {
+interface SupabaseEmployeeRow {
   id: string;
-  employee_id: string | null;
-  employee_name: string;
-  check_in_time: string;
+  name: string;
+  role: string;
   assigned_bay: string;
-  status: ShiftStatus;
-  snapshot_url: string | null;
+  photo_url: string | null;
+  today_status: string;
+  last_check_in: string | null;
+  created_at?: string;
 }
 
 interface SupabaseQueryRow {
@@ -185,6 +186,40 @@ function mapBookingRowToIntakeReport(row: SupabaseBookingRow): IntakeReport {
       : [],
     recommendedTierId: row.base_service || "basic",
     linkedJobId: row.job_code,
+  };
+}
+
+function normalizeShiftStatus(raw?: string): ShiftStatus {
+  if (raw === "Present" || raw === "On Break" || raw === "Off Shift") {
+    return raw;
+  }
+  return "Absent";
+}
+
+function mapEmployeeRowToStaffMember(row: SupabaseEmployeeRow): StaffMember {
+  const initials = row.name
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  const status = normalizeShiftStatus(row.today_status);
+
+  return {
+    id: `EMP-${row.id.slice(0, 6).toUpperCase()}`,
+    supabaseId: row.id,
+    name: row.name,
+    role: row.role || "Detailing Technician",
+    initials: initials || "Z3",
+    assignedBay: row.assigned_bay || "BAY 01",
+    status,
+    checkedInAt:
+      status === "Present" && row.last_check_in
+        ? formatTo12Hour(row.last_check_in)
+        : null,
+    faceIdConfidence: status === "Present" ? 99 : 0,
+    photoUrl: row.photo_url,
+    snapshotUrl: row.photo_url,
   };
 }
 
@@ -286,6 +321,27 @@ export default function HomePage() {
     });
   }, []);
 
+  const upsertEmployeeRow = useCallback((row: SupabaseEmployeeRow) => {
+    const mapped = mapEmployeeRowToStaffMember(row);
+    setStaff((prev) => {
+      const idx = prev.findIndex(
+        (emp) =>
+          (emp.supabaseId && emp.supabaseId === row.id) ||
+          emp.name.toLowerCase() === row.name.toLowerCase()
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = {
+          ...next[idx],
+          ...mapped,
+          snapshotUrl: mapped.photoUrl || next[idx].snapshotUrl,
+        };
+        return next;
+      }
+      return [mapped, ...prev];
+    });
+  }, []);
+
   const upsertQueryRow = useCallback((row: SupabaseQueryRow) => {
     const mapped = mapQueryRowToUi(row);
     setQueries((prev) => {
@@ -357,7 +413,7 @@ export default function HomePage() {
     const loadInitialData = async () => {
       const [
         { data: bookingRows },
-        { data: attendanceRows },
+        { data: employeeRows },
         { data: queryRows },
       ] = await Promise.all([
         client
@@ -365,7 +421,7 @@ export default function HomePage() {
           .select("*")
           .order("created_at", { ascending: false }),
         client
-          .from("attendance")
+          .from("employees")
           .select("*")
           .order("created_at", { ascending: false }),
         client
@@ -395,24 +451,11 @@ export default function HomePage() {
         ]);
       }
 
-      if (attendanceRows && attendanceRows.length > 0) {
-        const typedAttendance = attendanceRows as SupabaseAttendanceRow[];
-        setStaff((prev) =>
-          prev.map((emp) => {
-            const match = typedAttendance.find(
-              (a) => a.employee_id === emp.id || a.employee_name === emp.name
-            );
-            return match
-              ? {
-                  ...emp,
-                  status: match.status,
-                  assignedBay: match.assigned_bay,
-                  checkedInAt: formatTo12Hour(match.check_in_time),
-                  snapshotUrl: match.snapshot_url,
-                }
-              : emp;
-          })
+      if (employeeRows && employeeRows.length > 0) {
+        const syncedEmployees = (employeeRows as SupabaseEmployeeRow[]).map(
+          mapEmployeeRowToStaffMember
         );
+        setStaff(syncedEmployees);
       }
 
       if (queryRows && queryRows.length > 0) {
@@ -452,6 +495,18 @@ export default function HomePage() {
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "employees" },
+        (payload) => {
+          if (
+            payload.eventType === "INSERT" ||
+            payload.eventType === "UPDATE"
+          ) {
+            upsertEmployeeRow(payload.new as SupabaseEmployeeRow);
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "queries" },
         (payload) => {
           if (
@@ -478,7 +533,7 @@ export default function HomePage() {
       isMounted = false;
       client.removeChannel(channel);
     };
-  }, [showToast, upsertBookingRow, upsertQueryRow]);
+  }, [showToast, upsertBookingRow, upsertEmployeeRow, upsertQueryRow]);
 
   // Customer Portal Handlers
   const handleToggleAddon = (addonId: string) => {
@@ -737,58 +792,115 @@ export default function HomePage() {
     }
   };
 
-  // Space A: Staff Attendance Check-In ONLY
+  // Space A: Register New Employee Face -> Supabase `employees` (starts Absent)
+  const handleRegisterEmployee = async (payload: {
+    name: string;
+    role: string;
+    assignedBay: string;
+    photoUrl: string;
+  }) => {
+    if (supabase && isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("employees")
+        .insert({
+          name: payload.name,
+          role: payload.role,
+          assigned_bay: payload.assignedBay,
+          photo_url: payload.photoUrl,
+          today_status: "Absent",
+          last_check_in: null,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        upsertEmployeeRow(data as SupabaseEmployeeRow);
+        showToast(
+          `Registered ${payload.name} (${payload.assignedBay}) — marked Absent until Face ID scan.`
+        );
+        return;
+      }
+    }
+
+    const initials = payload.name
+      .split(" ")
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+
+    const fallbackMember: StaffMember = {
+      id: `EMP-${Math.floor(200 + Math.random() * 799)}`,
+      name: payload.name,
+      role: payload.role,
+      initials: initials || "Z3",
+      assignedBay: payload.assignedBay,
+      status: "Absent",
+      checkedInAt: null,
+      faceIdConfidence: 0,
+      photoUrl: payload.photoUrl,
+      snapshotUrl: payload.photoUrl,
+    };
+    setStaff((prev) => [fallbackMember, ...prev]);
+    showToast(
+      `Registered ${payload.name} (${payload.assignedBay}) — marked Absent until Face ID scan.`
+    );
+  };
+
+  // Space A: Staff Attendance Check-In ONLY (After OpenRouter Face Verification Match)
   const handleVerifyAttendanceCheckIn = async (payload: {
     staffId?: string;
+    supabaseId?: string;
     employeeName: string;
     role: string;
     bay: string;
     checkInTime: string;
     snapshotUrl: string | null;
+    confidence?: number;
   }) => {
     const time12 = formatTo12Hour(payload.checkInTime);
+    const matchedScore = payload.confidence ?? 98;
 
-    setStaff((prev) => {
-      if (payload.staffId && prev.some((s) => s.id === payload.staffId)) {
-        return prev.map((emp) =>
-          emp.id === payload.staffId
-            ? {
-                ...emp,
-                name: payload.employeeName,
-                role: payload.role,
-                status: "Present",
-                assignedBay: payload.bay,
-                checkedInAt: time12,
-                snapshotUrl: payload.snapshotUrl,
-              }
-            : emp
-        );
-      }
-
-      const initials = payload.employeeName
-        .split(" ")
-        .map((p) => p[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
-
-      const customMember: StaffMember = {
-        id: `EMP-${Math.floor(200 + Math.random() * 799)}`,
-        name: payload.employeeName,
-        role: payload.role,
-        initials: initials || "Z3",
-        assignedBay: payload.bay,
-        status: "Present",
-        checkedInAt: time12,
-        faceIdConfidence: 99.4,
-        snapshotUrl: payload.snapshotUrl,
-      };
-      return [customMember, ...prev];
-    });
+    setStaff((prev) =>
+      prev.map((emp) =>
+        (payload.supabaseId && emp.supabaseId === payload.supabaseId) ||
+        (payload.staffId && emp.id === payload.staffId) ||
+        emp.name.toLowerCase() === payload.employeeName.toLowerCase()
+          ? {
+              ...emp,
+              status: "Present",
+              assignedBay: payload.bay,
+              checkedInAt: time12,
+              faceIdConfidence: matchedScore,
+              snapshotUrl: payload.snapshotUrl || emp.photoUrl,
+            }
+          : emp
+      )
+    );
 
     if (supabase && isSupabaseConfigured) {
+      if (payload.supabaseId) {
+        await supabase
+          .from("employees")
+          .update({
+            today_status: "Present",
+            last_check_in: time12,
+            assigned_bay: payload.bay,
+          })
+          .eq("id", payload.supabaseId);
+      } else {
+        await supabase
+          .from("employees")
+          .update({
+            today_status: "Present",
+            last_check_in: time12,
+            assigned_bay: payload.bay,
+          })
+          .eq("name", payload.employeeName);
+      }
+
       await supabase.from("attendance").insert({
-        employee_id: payload.staffId ?? null,
+        employee_id: payload.supabaseId ?? payload.staffId ?? null,
         employee_name: payload.employeeName,
         check_in_time: time12,
         assigned_bay: payload.bay,
@@ -797,9 +909,7 @@ export default function HomePage() {
       });
     }
 
-    showToast(
-      `Attendance verified: ${payload.employeeName} clocked in at ${time12}.`
-    );
+    showToast(`Verified: ${payload.employeeName} marked Present at ${time12}`);
   };
 
   // Space B: Car Stage Update via Face ID
@@ -851,29 +961,53 @@ export default function HomePage() {
     showToast("Face ID Verified — Live status update sent to customer!");
   };
 
-  const handleUpdateStaffStatus = (staffId: string, status: ShiftStatus) => {
+  const handleUpdateStaffStatus = async (
+    staffId: string,
+    status: ShiftStatus
+  ) => {
+    const target = staff.find((s) => s.id === staffId);
+    const nextTime =
+      status === "Absent" || status === "Off Shift"
+        ? null
+        : target?.checkedInAt ?? formatTo12Hour(new Date());
+
     setStaff((prev) =>
       prev.map((emp) =>
         emp.id === staffId
           ? {
               ...emp,
               status,
-              checkedInAt:
-                status === "Off Shift"
-                  ? null
-                  : emp.checkedInAt ?? formatTo12Hour("09:30"),
+              checkedInAt: nextTime,
             }
           : emp
       )
     );
+
+    if (supabase && isSupabaseConfigured && target?.supabaseId) {
+      await supabase
+        .from("employees")
+        .update({
+          today_status: status,
+          last_check_in: nextTime,
+        })
+        .eq("id", target.supabaseId);
+    }
   };
 
-  const handleUpdateStaffBay = (staffId: string, bay: string) => {
+  const handleUpdateStaffBay = async (staffId: string, bay: string) => {
+    const target = staff.find((s) => s.id === staffId);
     setStaff((prev) =>
       prev.map((emp) =>
         emp.id === staffId ? { ...emp, assignedBay: bay } : emp
       )
     );
+
+    if (supabase && isSupabaseConfigured && target?.supabaseId) {
+      await supabase
+        .from("employees")
+        .update({ assigned_bay: bay })
+        .eq("id", target.supabaseId);
+    }
   };
 
   const handleAdvanceJobStage = async (jobId: string) => {
@@ -991,7 +1125,7 @@ export default function HomePage() {
 
   const occupiedBays = Math.min(6, jobCards.length);
   const staffCheckedInCount = staff.filter(
-    (s) => s.status !== "Off Shift"
+    (s) => s.status === "Present"
   ).length;
   const newQueriesCount = queries.filter((q) => q.status === "New").length;
 
@@ -1051,10 +1185,12 @@ export default function HomePage() {
           <FaceIdAttendance
             staff={staff}
             jobCards={jobCards}
+            onRegisterEmployee={handleRegisterEmployee}
             onVerifyAttendanceCheckIn={handleVerifyAttendanceCheckIn}
             onAdvanceStageWithFaceId={handleAdvanceStageWithFaceId}
             onUpdateStaffStatus={handleUpdateStaffStatus}
             onUpdateStaffBay={handleUpdateStaffBay}
+            onShowToast={showToast}
           />
           <IntakePhotosReview reports={intakeReports} />
           <FactoryBayWorkflow
@@ -1095,8 +1231,28 @@ export default function HomePage() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed right-4 bottom-4 left-4 z-40 border border-[#C8A97E] bg-[#14171D]/95 px-4 py-3 text-xs font-medium text-[#F5F5F7] shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:max-w-md sm:px-5 sm:py-3.5">
-          <span className="mr-2 font-mono text-[#C8A97E]">Z3 OS //</span>
+        <div
+          className={`fixed right-4 bottom-4 left-4 z-40 border bg-[#14171D]/95 px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:max-w-md sm:px-5 sm:py-3.5 ${
+            toastMessage.startsWith("Verified:")
+              ? "border-emerald-500/70 text-emerald-200"
+              : toastMessage.startsWith("Face did not match") ||
+                  toastMessage.startsWith("Warning:")
+                ? "border-rose-500/70 text-rose-200"
+                : "border-[#C8A97E] text-[#F5F5F7]"
+          }`}
+        >
+          <span
+            className={`mr-2 font-mono ${
+              toastMessage.startsWith("Verified:")
+                ? "text-emerald-400"
+                : toastMessage.startsWith("Face did not match") ||
+                    toastMessage.startsWith("Warning:")
+                  ? "text-rose-400"
+                  : "text-[#C8A97E]"
+            }`}
+          >
+            Z3 OS //
+          </span>
           {toastMessage}
         </div>
       )}
