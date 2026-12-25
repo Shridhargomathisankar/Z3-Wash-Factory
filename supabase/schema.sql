@@ -31,6 +31,7 @@ create table if not exists public.bookings (
 alter table public.bookings add column if not exists vehicle_plate text;
 alter table public.bookings add column if not exists status_message text;
 alter table public.bookings add column if not exists status_updated_at text;
+alter table public.bookings add column if not exists after_image_url text;
 
 -- 2. Employees Registry Table (Factory Portal Space A — Default Absent)
 create table if not exists public.employees (
@@ -68,7 +69,18 @@ create table if not exists public.queries (
   created_at timestamptz not null default now()
 );
 
--- 4. Enable Row Level Security + Demo Prototype Policies
+-- 4. Stockroom Inventory Table (Factory Control Tower)
+create table if not exists public.stock_items (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category text not null default 'Consumables',
+  percent integer not null default 100,
+  unit_label text not null default '',
+  reorder_threshold integer not null default 20,
+  updated_at timestamptz not null default now()
+);
+
+-- 5. Enable Row Level Security + Demo Prototype Policies
 alter table public.bookings enable row level security;
 alter table public.employees enable row level security;
 alter table public.attendance enable row level security;
@@ -138,7 +150,25 @@ create policy "Allow public update queries"
   using (true)
   with check (true);
 
--- 5. Public Storage Buckets `car-scans` & `employee-faces`
+alter table public.stock_items enable row level security;
+
+drop policy if exists "Allow public read stock_items" on public.stock_items;
+create policy "Allow public read stock_items"
+  on public.stock_items for select
+  using (true);
+
+drop policy if exists "Allow public insert stock_items" on public.stock_items;
+create policy "Allow public insert stock_items"
+  on public.stock_items for insert
+  with check (true);
+
+drop policy if exists "Allow public update stock_items" on public.stock_items;
+create policy "Allow public update stock_items"
+  on public.stock_items for update
+  using (true)
+  with check (true);
+
+-- 6. Public Storage Buckets `car-scans` & `employee-faces`
 insert into storage.buckets (id, name, public)
 values ('car-scans', 'car-scans', true)
 on conflict (id) do update set public = true;
@@ -182,3 +212,4 @@ alter publication supabase_realtime add table public.bookings;
 alter publication supabase_realtime add table public.employees;
 alter publication supabase_realtime add table public.attendance;
 alter publication supabase_realtime add table public.queries;
+alter publication supabase_realtime add table public.stock_items;

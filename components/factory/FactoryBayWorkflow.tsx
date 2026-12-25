@@ -1,17 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
+  Camera,
   CheckCircle2,
   Clock,
   CreditCard,
+  Loader2,
   Wrench,
 } from "lucide-react";
 import {
   ADD_ONS,
   BAY_OPTIONS,
   BAY_STAGES,
+  BOTTLENECK_THRESHOLD_MINS,
   BayStage,
   JobCard,
   SERVICE_TIERS,
@@ -28,6 +32,7 @@ interface FactoryBayWorkflowProps {
   onAssignBay: (jobId: string, bayNumber: string) => void;
   onAssignTechnician: (jobId: string, technician: string) => void;
   onCollectBalance: (jobId: string) => void;
+  onUploadCompletionPhoto: (jobId: string, file: File) => Promise<void> | void;
 }
 
 const NEXT_STAGE_LABEL: Record<BayStage, string> = {
@@ -45,8 +50,25 @@ export default function FactoryBayWorkflow({
   onAssignBay,
   onAssignTechnician,
   onCollectBalance,
+  onUploadCompletionPhoto,
 }: FactoryBayWorkflowProps) {
   const technicianNames = staff.map((s) => s.name);
+  const [uploadingJobId, setUploadingJobId] = useState<string | null>(null);
+
+  const handleCompletionFile = async (
+    jobId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingJobId(jobId);
+    try {
+      await onUploadCompletionPhoto(jobId, file);
+    } finally {
+      setUploadingJobId(null);
+      e.target.value = "";
+    }
+  };
 
   return (
     <section
@@ -120,11 +142,18 @@ export default function FactoryBayWorkflow({
                         .filter(Boolean);
                       const isPaidFull =
                         card.paymentStatus === "Paid" || card.balanceDue <= 0;
+                      const isBottleneck =
+                        card.stage !== "ready" &&
+                        card.elapsedMinutes > BOTTLENECK_THRESHOLD_MINS;
 
                       return (
                         <article
                           key={card.id}
-                          className="flex flex-col justify-between border border-[#2A2E35]/80 bg-[#0B0D10]/70 p-4 backdrop-blur-sm transition-all hover:border-[#C8A97E]/60"
+                          className={`flex flex-col justify-between border bg-[#0B0D10]/70 p-4 backdrop-blur-sm transition-all ${
+                            isBottleneck
+                              ? "border-amber-500/70 shadow-[0_0_24px_-10px_rgba(245,158,11,0.35)]"
+                              : "border-[#2A2E35]/80 hover:border-[#C8A97E]/60"
+                          }`}
                         >
                           <div>
                             {/* Plate & 12-Hour Slot Time */}
@@ -137,6 +166,16 @@ export default function FactoryBayWorkflow({
                                 {formatTo12Hour(card.slotLabel)}
                               </span>
                             </div>
+
+                            {isBottleneck && (
+                              <div className="mt-2.5 flex items-center gap-1.5 border border-amber-500/50 bg-amber-950/35 px-2.5 py-1 font-mono text-[10px] font-semibold text-amber-300 uppercase">
+                                <AlertTriangle className="h-3 w-3 shrink-0" />
+                                <span>
+                                  Bottleneck · {card.elapsedMinutes}m (&gt;
+                                  {BOTTLENECK_THRESHOLD_MINS}m)
+                                </span>
+                              </div>
+                            )}
 
                             {/* Vehicle & Customer */}
                             <div className="mt-3">
@@ -237,8 +276,39 @@ export default function FactoryBayWorkflow({
                             </div>
                           </div>
 
+                          {/* Optional Completion ("After") Photo Upload on QC / Ready */}
+                          {(card.stage === "qc" || card.stage === "ready") && (
+                            <div className="mt-3 border-t border-[#2A2E35] pt-3">
+                              <label className="flex w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[#2A2E35] bg-[#14171D]/80 px-2.5 py-2 font-mono text-[10px] tracking-wider text-[#C8A97E] uppercase transition-colors hover:border-[#C8A97E]">
+                                {uploadingJobId === card.id ? (
+                                  <>
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <span>Uploading After Photo...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Camera className="h-3.5 w-3.5" />
+                                    <span>
+                                      {card.afterImageUrl
+                                        ? "After Proof Attached (Replace)"
+                                        : "Upload Completion Photo (After)"}
+                                    </span>
+                                  </>
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) =>
+                                    handleCompletionFile(card.id, e)
+                                  }
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          )}
+
                           {/* Advance Stage / Collect Final Balance */}
-                          <div className="mt-4">
+                          <div className="mt-3.5">
                             {card.stage === "ready" ? (
                               isPaidFull ? (
                                 <div className="flex w-full items-center justify-center gap-2 border border-emerald-500/40 bg-emerald-950/30 py-2 text-[11px] font-semibold tracking-wider text-emerald-300 uppercase">

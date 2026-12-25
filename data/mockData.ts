@@ -97,6 +97,16 @@ export interface IntakeReport {
   linkedJobId?: string;
 }
 
+export interface StockItem {
+  id: string;
+  supabaseId?: string;
+  name: string;
+  category: string;
+  percent: number;
+  unitLabel: string;
+  reorderThreshold: number;
+}
+
 export interface JobCard {
   id: string;
   supabaseId?: string;
@@ -116,7 +126,47 @@ export interface JobCard {
   slotLabel: string;
   statusMessage: string;
   statusUpdatedAt: string;
+  beforeImageUrl?: string | null;
+  afterImageUrl?: string | null;
 }
+
+export const BOTTLENECK_THRESHOLD_MINS = 45;
+export const DAILY_REVENUE_TARGET_INR = 50000;
+
+export const INITIAL_STOCK_ITEMS: StockItem[] = [
+  {
+    id: "STK-SNOW",
+    name: "Active Snow Foam",
+    category: "Wash Chemistry",
+    percent: 68,
+    unitLabel: "34 / 50 L",
+    reorderThreshold: 20,
+  },
+  {
+    id: "STK-SHAMPOO",
+    name: "pH Neutral Shampoo",
+    category: "Wash Chemistry",
+    percent: 42,
+    unitLabel: "21 / 50 L",
+    reorderThreshold: 20,
+  },
+  {
+    id: "STK-CERAMIC",
+    name: "Ceramic Coat Kits",
+    category: "Protection",
+    percent: 16,
+    unitLabel: "4 / 25 Kits",
+    reorderThreshold: 20,
+  },
+  {
+    id: "STK-MICRO",
+    name: "Microfiber Packs",
+    category: "Consumables",
+    percent: 74,
+    unitLabel: "37 / 50 Packs",
+    reorderThreshold: 20,
+  },
+];
 
 export const NEXT_STAGE_MAP: Record<BayStage, BayStage> = {
   checked_in: "washing_completed",
@@ -617,6 +667,8 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     slotLabel: formatTo12Hour("16:00"),
     statusMessage: `Vehicle checked in — assigned to Karthik Subramanian at ${formatTo12Hour("16:02")}`,
     statusUpdatedAt: formatTo12Hour("16:02"),
+    beforeImageUrl: "/samples/swift.png",
+    afterImageUrl: null,
   },
   {
     id: "JC-9210",
@@ -636,6 +688,8 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     slotLabel: formatTo12Hour("14:30"),
     statusMessage: `Washing completed — now moving to polishing by Arjun Murugan at ${formatTo12Hour("14:52")}`,
     statusUpdatedAt: formatTo12Hour("14:52"),
+    beforeImageUrl: "/samples/creta.png",
+    afterImageUrl: null,
   },
   {
     id: "JC-2145",
@@ -647,7 +701,7 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     tierId: "signature",
     addonIds: ["headlight-polishing", "ceramic-topup"],
     technician: "Pranav Venkatesh",
-    elapsedMinutes: 38,
+    elapsedMinutes: 48,
     totalInr: 4500,
     advancePaid: 1000,
     balanceDue: 3500,
@@ -655,6 +709,8 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     slotLabel: formatTo12Hour("12:30"),
     statusMessage: `Washing completed — now moving to Polishing & Detailing by Pranav Venkatesh at ${formatTo12Hour("13:05")}`,
     statusUpdatedAt: formatTo12Hour("13:05"),
+    beforeImageUrl: "/samples/nexon.png",
+    afterImageUrl: null,
   },
   {
     id: "JC-8830",
@@ -666,7 +722,7 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     tierId: "signature",
     addonIds: ["ceramic-topup"],
     technician: "Deepak Rajendran",
-    elapsedMinutes: 64,
+    elapsedMinutes: 36,
     totalInr: 3350,
     advancePaid: 1000,
     balanceDue: 2350,
@@ -674,6 +730,8 @@ export const INITIAL_JOB_CARDS: JobCard[] = [
     slotLabel: formatTo12Hour("11:00"),
     statusMessage: `Quality Control passed — Ready for Pickup (verified by Deepak Rajendran at ${formatTo12Hour("12:04")})`,
     statusUpdatedAt: formatTo12Hour("12:04"),
+    beforeImageUrl: "/samples/swift.png",
+    afterImageUrl: null,
   },
 ];
 

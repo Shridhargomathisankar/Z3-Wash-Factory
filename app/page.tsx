@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Navbar from "@/components/Navbar";
 import CustomerHero from "@/components/customer/CustomerHero";
 import ServicesCatalog from "@/components/customer/ServicesCatalog";
@@ -16,12 +17,16 @@ import UpiCheckoutModal, {
 } from "@/components/customer/UpiCheckoutModal";
 import ContactSection from "@/components/customer/ContactSection";
 import OperationsOverviewBar from "@/components/factory/OperationsOverviewBar";
+import CeoImpactStrip from "@/components/factory/CeoImpactStrip";
+import type { ControlTowerBay } from "@/components/FactoryControlTower";
 import FaceIdAttendance from "@/components/factory/FaceIdAttendance";
 import IntakePhotosReview from "@/components/factory/IntakePhotosReview";
 import FactoryBayWorkflow from "@/components/factory/FactoryBayWorkflow";
 import QueriesInbox from "@/components/factory/QueriesInbox";
 import {
   ADD_ONS,
+  BAY_STAGES,
+  BOTTLENECK_THRESHOLD_MINS,
   BayStage,
   CustomerQuery,
   DirtSeverity,
@@ -29,6 +34,7 @@ import {
   INITIAL_INTAKE_REPORTS,
   INITIAL_JOB_CARDS,
   INITIAL_STAFF_MEMBERS,
+  INITIAL_STOCK_ITEMS,
   IntakeReport,
   JobCard,
   NEXT_STAGE_MAP,
@@ -40,13 +46,23 @@ import {
   ServiceTierId,
   ShiftStatus,
   StaffMember,
+  StockItem,
   TIME_SLOTS,
   VehicleSize,
   addonIdsFromNames,
   buildStageStatusMessage,
   formatTo12Hour,
 } from "@/data/mockData";
-import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
+import {
+  isSupabaseConfigured,
+  supabase,
+  uploadImageToCarScans,
+} from "@/lib/supabaseClient";
+
+const FactoryControlTower = dynamic(
+  () => import("@/components/FactoryControlTower"),
+  { ssr: false }
+);
 
 interface SupabaseBookingRow {
   id: string;
@@ -67,6 +83,7 @@ interface SupabaseBookingRow {
   bay_number: string;
   technician: string;
   image_url: string | null;
+  after_image_url?: string | null;
   status_message?: string | null;
   status_updated_at?: string | null;
   ai_notes: {
@@ -75,9 +92,19 @@ interface SupabaseBookingRow {
     suggestedAddOns?: string[];
     statusMessage?: string;
     statusUpdatedAt?: string;
+    afterImageUrl?: string;
   } | null;
   elapsed_minutes: number;
   created_at?: string;
+}
+
+interface SupabaseStockRow {
+  id: string;
+  name: string;
+  category: string;
+  percent: number;
+  unit_label: string;
+  reorder_threshold: number;
 }
 
 interface SupabaseEmployeeRow {
@@ -158,6 +185,9 @@ function mapBookingRowToJobCard(row: SupabaseBookingRow): JobCard {
     slotLabel: formatTo12Hour(row.slot_time),
     statusMessage: statusMsg,
     statusUpdatedAt: updatedAt,
+    beforeImageUrl: row.image_url || "/samples/swift.png",
+    afterImageUrl:
+      row.after_image_url || row.ai_notes?.afterImageUrl || null,
   };
 }
 
@@ -252,11 +282,18 @@ export default function HomePage() {
     INITIAL_INTAKE_REPORTS
   );
   const [staff, setStaff] = useState<StaffMember[]>(INITIAL_STAFF_MEMBERS);
+  const [stock, setStock] = useState<StockItem[]>(INITIAL_STOCK_ITEMS);
   const [queries, setQueries] = useState<CustomerQuery[]>(
     INITIAL_CUSTOMER_QUERIES
   );
   const [dailyThroughput, setDailyThroughput] = useState<number>(48);
   const [revenueTodayInr, setRevenueTodayInr] = useState<number>(34200);
+
+  // Safe CEO 30-Second Demo Simulation State (Admin-Only Backup)
+  const [demoActive, setDemoActive] = useState<boolean>(false);
+  const [demoPhaseIndex, setDemoPhaseIndex] = useState<number>(0);
+  const [demoPhaseLabel, setDemoPhaseLabel] = useState<string>("");
+  const demoTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Customer Portal Configurator & Booking State
   const [selectedTierId, setSelectedTierId] = useState<ServiceTierId>("basic");
@@ -415,6 +452,7 @@ export default function HomePage() {
         { data: bookingRows },
         { data: employeeRows },
         { data: queryRows },
+        { data: stockRows, error: stockErr },
       ] = await Promise.all([
         client
           .from("bookings")
@@ -428,9 +466,27 @@ export default function HomePage() {
           .from("queries")
           .select("*")
           .order("created_at", { ascending: false }),
+        client
+          .from("stock_items")
+          .select("*")
+          .order("name", { ascending: true }),
       ]);
 
       if (!isMounted) return;
+
+      if (!stockErr && stockRows && stockRows.length > 0) {
+        setStock(
+          (stockRows as SupabaseStockRow[]).map((s) => ({
+            id: `STK-${s.id.slice(0, 6).toUpperCase()}`,
+            supabaseId: s.id,
+            name: s.name,
+            category: s.category || "Consumables",
+            percent: s.percent,
+            unitLabel: s.unit_label || `${s.percent}% Remaining`,
+            reorderThreshold: s.reorder_threshold ?? 20,
+          }))
+        );
+      }
 
       if (bookingRows && bookingRows.length > 0) {
         const typedBookings = bookingRows as SupabaseBookingRow[];
@@ -502,6 +558,40 @@ export default function HomePage() {
             payload.eventType === "UPDATE"
           ) {
             upsertEmployeeRow(payload.new as SupabaseEmployeeRow);
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "stock_items" },
+        (payload) => {
+          if (
+            payload.eventType === "INSERT" ||
+            payload.eventType === "UPDATE"
+          ) {
+            const row = payload.new as SupabaseStockRow;
+            setStock((prev) => {
+              const idx = prev.findIndex(
+                (item) =>
+                  item.supabaseId === row.id ||
+                  item.name.toLowerCase() === row.name.toLowerCase()
+              );
+              const mapped: StockItem = {
+                id: `STK-${row.id.slice(0, 6).toUpperCase()}`,
+                supabaseId: row.id,
+                name: row.name,
+                category: row.category || "Consumables",
+                percent: row.percent,
+                unitLabel: row.unit_label || `${row.percent}% Remaining`,
+                reorderThreshold: row.reorder_threshold ?? 20,
+              };
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = mapped;
+                return next;
+              }
+              return [...prev, mapped];
+            });
           }
         }
       )
@@ -676,6 +766,8 @@ export default function HomePage() {
         slotLabel: slotTime12,
         statusMessage: initialMsg,
         statusUpdatedAt: now12,
+        beforeImageUrl: bookingDraft.attachedPhotoUrl,
+        afterImageUrl: null,
       };
 
       const fallbackReport: IntakeReport = {
@@ -1123,6 +1215,257 @@ export default function HomePage() {
     }
   };
 
+  const handleUploadCompletionPhoto = async (jobId: string, file: File) => {
+    const target = jobCards.find((c) => c.id === jobId);
+    if (!target) return;
+
+    const { publicUrl } = await uploadImageToCarScans(
+      file,
+      "bookings",
+      `after-${target.plate.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`
+    );
+    const afterUrl = publicUrl || URL.createObjectURL(file);
+
+    setJobCards((prev) =>
+      prev.map((card) =>
+        card.id === jobId ? { ...card, afterImageUrl: afterUrl } : card
+      )
+    );
+    showToast(`Completion photo attached for ${target.plate} Before/After proof.`);
+
+    if (supabase && isSupabaseConfigured && target.supabaseId) {
+      const { error } = await supabase
+        .from("bookings")
+        .update({ after_image_url: afterUrl })
+        .eq("id", target.supabaseId);
+
+      if (error) {
+        await supabase
+          .from("bookings")
+          .update({
+            ai_notes: {
+              afterImageUrl: afterUrl,
+              statusMessage: target.statusMessage,
+              statusUpdatedAt: target.statusUpdatedAt,
+            },
+          })
+          .eq("id", target.supabaseId);
+      }
+    }
+  };
+
+  // Safe 30-Second CEO Demo Simulation (Zero-lag offline backup)
+  const stopDemoSimulation = useCallback(() => {
+    demoTimersRef.current.forEach((t) => clearTimeout(t));
+    demoTimersRef.current = [];
+    setDemoActive(false);
+    setDemoPhaseIndex(0);
+    setDemoPhaseLabel("");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      demoTimersRef.current.forEach((t) => clearTimeout(t));
+    };
+  }, []);
+
+  const handleToggleDemoMode = () => {
+    if (demoActive) {
+      stopDemoSimulation();
+      showToast("Demo simulation stopped.");
+      return;
+    }
+
+    const demoId = "JC-DEMO";
+    const demoPlate = "TN-01-Z3-2026";
+    const now12 = formatTo12Hour(new Date());
+
+    setDemoActive(true);
+    setDemoPhaseIndex(1);
+    setDemoPhaseLabel("Incoming Car · ANPR Entry Gate");
+
+    // Phase 1 (0s): Incoming car at ANPR gate & Bay 04 intake
+    const demoJobStart: JobCard = {
+      id: demoId,
+      plate: demoPlate,
+      vehicleName: "Hyundai Creta SX (Demo)",
+      customerName: "Z3 Executive Review",
+      bayNumber: "BAY 04",
+      stage: "checked_in",
+      tierId: "signature",
+      addonIds: ["ceramic-topup", "headlight-polishing"],
+      technician: "Karthik Subramanian",
+      elapsedMinutes: 4,
+      totalInr: 4500,
+      advancePaid: 1000,
+      balanceDue: 3500,
+      paymentStatus: "advance_paid",
+      slotLabel: now12,
+      statusMessage: `ANPR Gate verified ${demoPlate} — assigned to BAY 04 at ${now12}`,
+      statusUpdatedAt: now12,
+      beforeImageUrl: "/samples/creta.png",
+      afterImageUrl: null,
+    };
+
+    setJobCards((prev) => [
+      demoJobStart,
+      ...prev.filter((j) => j.id !== demoId),
+    ]);
+    setDailyThroughput((n) => n + 1);
+    setRevenueTodayInr((r) => r + 1000);
+    showToast(`Demo Step 1/5: ${demoPlate} checked in via ANPR Entry Gate.`);
+
+    // Phase 2 (6s): AI Scan + Smart Wash + Snow Foam decrement
+    const t2 = setTimeout(() => {
+      const ts = formatTo12Hour(new Date());
+      setDemoPhaseIndex(2);
+      setDemoPhaseLabel("AI Scan · Smart Wash Active");
+      setJobCards((prev) =>
+        prev.map((j) =>
+          j.id === demoId
+            ? {
+                ...j,
+                stage: "washing_completed",
+                elapsedMinutes: 14,
+                statusMessage: `AI Dirt Scan complete — Smart Snow Foam Wash finished at ${ts}`,
+                statusUpdatedAt: ts,
+              }
+            : j
+        )
+      );
+      setStock((prev) =>
+        prev.map((s) =>
+          s.id === "STK-SNOW"
+            ? { ...s, percent: Math.max(5, s.percent - 4) }
+            : s
+        )
+      );
+    }, 6000);
+
+    // Phase 3 (12s): Polishing & Detailing + Shampoo/Ceramic decrement
+    const t3 = setTimeout(() => {
+      const ts = formatTo12Hour(new Date());
+      setDemoPhaseIndex(3);
+      setDemoPhaseLabel("Polishing & Detailing · Ceramic");
+      setJobCards((prev) =>
+        prev.map((j) =>
+          j.id === demoId
+            ? {
+                ...j,
+                stage: "polishing",
+                elapsedMinutes: 24,
+                statusMessage: `Machine polishing & SiO2 coat active in BAY 04 at ${ts}`,
+                statusUpdatedAt: ts,
+              }
+            : j
+        )
+      );
+      setStock((prev) =>
+        prev.map((s) =>
+          s.id === "STK-SHAMPOO"
+            ? { ...s, percent: Math.max(5, s.percent - 4) }
+            : s.id === "STK-CERAMIC"
+              ? { ...s, percent: Math.max(4, s.percent - 3) }
+              : s
+        )
+      );
+    }, 12000);
+
+    // Phase 4 (18s): Quality Control + Microfiber decrement
+    const t4 = setTimeout(() => {
+      const ts = formatTo12Hour(new Date());
+      setDemoPhaseIndex(4);
+      setDemoPhaseLabel("Quality Control · LED Inspection");
+      setJobCards((prev) =>
+        prev.map((j) =>
+          j.id === demoId
+            ? {
+                ...j,
+                stage: "qc",
+                elapsedMinutes: 30,
+                statusMessage: `Optical LED swirl inspection underway by Pranav Venkatesh at ${ts}`,
+                statusUpdatedAt: ts,
+              }
+            : j
+        )
+      );
+      setStock((prev) =>
+        prev.map((s) =>
+          s.id === "STK-MICRO"
+            ? { ...s, percent: Math.max(5, s.percent - 4) }
+            : s
+        )
+      );
+    }, 18000);
+
+    // Phase 5 (24s): Ready + Before/After proof + Balance settled
+    const t5 = setTimeout(() => {
+      const ts = formatTo12Hour(new Date());
+      setDemoPhaseIndex(5);
+      setDemoPhaseLabel("Ready for Pickup · Proof Ready");
+      setJobCards((prev) =>
+        prev.map((j) =>
+          j.id === demoId
+            ? {
+                ...j,
+                stage: "ready",
+                elapsedMinutes: 34,
+                balanceDue: 0,
+                paymentStatus: "Paid",
+                afterImageUrl: "/samples/swift.png",
+                statusMessage: `Studio Ready & Final Balance Paid (${ts}) — Before/After proof live.`,
+                statusUpdatedAt: ts,
+              }
+            : j
+        )
+      );
+      setRevenueTodayInr((r) => r + 3500);
+      showToast(
+        `Demo Step 5/5: ${demoPlate} Ready for Pickup — Before/After proof & stock sync complete.`
+      );
+    }, 24000);
+
+    // End sequence at 30s
+    const t6 = setTimeout(() => {
+      stopDemoSimulation();
+    }, 30000);
+
+    demoTimersRef.current = [t2, t3, t4, t5, t6];
+  };
+
+  const controlTowerBays = useMemo<ControlTowerBay[]>(() => {
+    const bayNums = ["BAY 01", "BAY 02", "BAY 03", "BAY 04"];
+    return bayNums.map((bayNum) => {
+      const card =
+        jobCards.find((j) => j.bayNumber === bayNum && j.stage !== "ready") ??
+        jobCards.find((j) => j.bayNumber === bayNum);
+
+      if (!card) {
+        return { bayNumber: bayNum, occupied: false };
+      }
+
+      const stageMeta = BAY_STAGES.find((s) => s.id === card.stage);
+      const assignedStaff = staff.find(
+        (s) => s.name.toLowerCase() === card.technician.toLowerCase()
+      );
+
+      return {
+        bayNumber: bayNum,
+        occupied: true,
+        plate: card.plate,
+        vehicleName: card.vehicleName,
+        stageId: card.stage,
+        stageLabel: stageMeta?.label ?? "Checked In",
+        technician: card.technician,
+        elapsedMinutes: card.elapsedMinutes,
+        isBottleneck:
+          card.stage !== "ready" &&
+          card.elapsedMinutes > BOTTLENECK_THRESHOLD_MINS,
+        faceIdVerified: assignedStaff?.status === "Present",
+      };
+    });
+  }, [jobCards, staff]);
+
   const occupiedBays = Math.min(6, jobCards.length);
   const staffCheckedInCount = staff.filter(
     (s) => s.status === "Present"
@@ -1182,6 +1525,21 @@ export default function HomePage() {
             revenueTodayInr={revenueTodayInr}
             realtimeConnected={realtimeConnected}
           />
+          <CeoImpactStrip
+            jobCards={jobCards}
+            revenueTodayInr={revenueTodayInr}
+            demoActive={demoActive}
+            demoPhaseIndex={demoPhaseIndex}
+            demoPhaseLabel={demoPhaseLabel}
+            onToggleDemoMode={handleToggleDemoMode}
+          />
+          <FactoryControlTower
+            bays={controlTowerBays}
+            stock={stock}
+            demoActive={demoActive}
+            demoPhaseIndex={demoPhaseIndex}
+            demoPhaseLabel={demoPhaseLabel}
+          />
           <FaceIdAttendance
             staff={staff}
             jobCards={jobCards}
@@ -1200,6 +1558,7 @@ export default function HomePage() {
             onAssignBay={handleAssignJobBay}
             onAssignTechnician={handleAssignJobTechnician}
             onCollectBalance={handleCollectBalance}
+            onUploadCompletionPhoto={handleUploadCompletionPhoto}
           />
           <QueriesInbox
             queries={queries}

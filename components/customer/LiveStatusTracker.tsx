@@ -8,6 +8,7 @@ import {
   Loader2,
   Radio,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -67,9 +68,12 @@ interface RawBookingRecord {
   slot_time?: string;
   status_message?: string | null;
   status_updated_at?: string | null;
+  image_url?: string | null;
+  after_image_url?: string | null;
   ai_notes?: {
     statusMessage?: string;
     statusUpdatedAt?: string;
+    afterImageUrl?: string;
   } | null;
   created_at?: string;
 }
@@ -82,6 +86,7 @@ export default function LiveStatusTracker({
   const [submittedPlate, setSubmittedPlate] = useState<string>("");
   const [queriedJob, setQueriedJob] = useState<JobCard | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [sliderPos, setSliderPos] = useState<number>(52);
 
   const normalizedQuery = normalizePlate(submittedPlate);
 
@@ -156,6 +161,9 @@ export default function LiveStatusTracker({
             slotLabel: formatTo12Hour(match.slot_time),
             statusMessage,
             statusUpdatedAt: updatedAt,
+            beforeImageUrl: match.image_url || "/samples/swift.png",
+            afterImageUrl:
+              match.after_image_url || match.ai_notes?.afterImageUrl || null,
           });
         }
       }
@@ -409,6 +417,73 @@ export default function LiveStatusTracker({
                 </span>
               </div>
             </div>
+
+            {/* Before (Dirty) vs. After (Clean) Comparison Slider */}
+            {activeJob.afterImageUrl && (
+              <div className="mt-6 border border-[#2A2E35] bg-[#0B0D10] p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span>Before &amp; After Studio Proof</span>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#94A3B8]">
+                    Drag slider to compare intake vs. completion
+                  </span>
+                </div>
+
+                <div className="relative aspect-video w-full overflow-hidden border border-[#2A2E35] bg-[#14171D] select-none">
+                  {/* After (Clean) Base Layer */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeJob.afterImageUrl}
+                    alt={`${activeJob.plate} After Detailing`}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+
+                  {/* Before (Dirty) Clipped Overlay */}
+                  <div
+                    className="absolute inset-0 overflow-hidden"
+                    style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeJob.beforeImageUrl || "/samples/swift.png"}
+                      alt={`${activeJob.plate} Before Intake`}
+                      className="h-full w-full object-cover brightness-90 contrast-105"
+                    />
+                  </div>
+
+                  {/* Gold Vertical Split Line & Handle */}
+                  <div
+                    className="pointer-events-none absolute inset-y-0 z-10 w-[2px] bg-[#C8A97E] shadow-[0_0_16px_rgba(200,169,126,0.9)]"
+                    style={{ left: `${sliderPos}%` }}
+                  >
+                    <div className="absolute top-1/2 left-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center border border-[#C8A97E] bg-[#0B0D10]/95 font-mono text-[10px] font-bold text-[#C8A97E] shadow-xl">
+                      ⇄
+                    </div>
+                  </div>
+
+                  {/* Labels */}
+                  <span className="pointer-events-none absolute top-3 left-3 z-10 border border-[#2A2E35] bg-[#0B0D10]/85 px-2.5 py-1 font-mono text-[9px] font-bold tracking-wider text-[#F5F5F7] uppercase">
+                    Before · Intake Dirty
+                  </span>
+                  <span className="pointer-events-none absolute top-3 right-3 z-10 border border-[#C8A97E]/70 bg-[#0B0D10]/85 px-2.5 py-1 font-mono text-[9px] font-bold tracking-wider text-[#C8A97E] uppercase">
+                    After · Studio Ready
+                  </span>
+
+                  {/* Interactive Range Control */}
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={sliderPos}
+                    onChange={(e) => setSliderPos(Number(e.target.value))}
+                    aria-label="Before and After comparison slider"
+                    className="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

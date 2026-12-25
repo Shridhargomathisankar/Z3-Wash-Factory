@@ -30,6 +30,7 @@ export default function Navbar({
 
   const factoryLinks = [
     { href: "#factory-ops", label: "Operations" },
+    { href: "#control-tower", label: "3D Tower" },
     { href: "#face-id-staff", label: "Face ID" },
     { href: "#intake-review", label: "Intake" },
     { href: "#live-bays", label: "Live Bays" },
