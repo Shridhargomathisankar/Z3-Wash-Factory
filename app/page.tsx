@@ -1467,6 +1467,19 @@ export default function HomePage() {
   }, [jobCards, staff]);
 
   const occupiedBays = Math.min(6, jobCards.length);
+  const queueCount = jobCards.filter((j) => j.stage !== "ready").length;
+  const avgWaitMinutes =
+    queueCount > 0
+      ? Math.max(
+          5,
+          Math.round(
+            jobCards
+              .filter((j) => j.stage !== "ready")
+              .reduce((acc, j) => acc + j.elapsedMinutes, 0) /
+              Math.max(1, queueCount * 2)
+          )
+        )
+      : 0;
   const staffCheckedInCount = staff.filter(
     (s) => s.status === "Present"
   ).length;
@@ -1536,6 +1549,8 @@ export default function HomePage() {
           <FactoryControlTower
             bays={controlTowerBays}
             stock={stock}
+            queueCount={queueCount}
+            avgWaitMinutes={avgWaitMinutes}
             demoActive={demoActive}
             demoPhaseIndex={demoPhaseIndex}
             demoPhaseLabel={demoPhaseLabel}
