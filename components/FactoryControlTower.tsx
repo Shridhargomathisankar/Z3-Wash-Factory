@@ -79,8 +79,8 @@ const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: "overview",
     label: "Overview",
-    position: [12.8, 10.6, 15.0],
-    target: [-0.4, 0.7, -0.2],
+    position: [12.8, 10.6, 15.2],
+    target: [-0.4, 1.1, -0.8],
   },
   {
     id: "top",
@@ -91,14 +91,14 @@ const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: "entry",
     label: "Entry Gate",
-    position: [-12.2, 4.3, 13.6],
-    target: [-5.4, 1.3, 6.2],
+    position: [-12.2, 4.4, 13.8],
+    target: [-4.5, 1.6, 5.2],
   },
   {
     id: "bays",
     label: "Wash Bays",
-    position: [-0.8, 4.6, 4.8],
-    target: [-0.8, 1.0, -2.6],
+    position: [-0.8, 4.8, 5.2],
+    target: [-0.8, 1.6, -2.6],
   },
   {
     id: "stockroom",
@@ -128,6 +128,11 @@ const INDIAN_CAR_PAINTS: Record<string, string> = {
   "BAY 03": "#3B4252", // Charcoal Grey
   "BAY 04": "#94A3B8", // Metallic Silver
 };
+
+// Interior bumper-to-bumper safety gap & vehicle dimensions
+const CAR_LENGTH = 3.9;
+const SAFE_GAP = 1.6;
+const MIN_CENTER_SPACING = CAR_LENGTH + SAFE_GAP; // 5.5 units center-to-center
 
 const WASH_MIST_OFFSETS: [number, number, number, number][] = [
   [-0.95, 0.72, -1.1, 0.0],
@@ -180,13 +185,13 @@ function getStageShortLabel(stageId?: string): string {
     case "washing_completed":
       return "WASHING";
     case "polishing":
-      return "POLISHING";
+      return "DETAILING";
     case "qc":
       return "QC CHECK";
     case "ready":
       return "READY";
     default:
-      return "CHECKED IN";
+      return "AI SCAN";
   }
 }
 
@@ -206,39 +211,71 @@ function getStageDotClass(bay: ControlTowerBay): string {
   }
 }
 
-function MinimalBayStagePill({
+/**
+ * Overhead Header Board Mounted Directly on Each Bay's Top Truss / Canopy Beam
+ */
+function TopBayHeaderBoard({
   bay,
+  position,
   isSelected,
   isHovered,
 }: {
   bay: ControlTowerBay;
+  position: [number, number, number];
   isSelected: boolean;
   isHovered: boolean;
 }) {
   return (
-    <Html position={[0, 2.25, 0.2]} center distanceFactor={16}>
-      <div
-        className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border px-2 py-0.5 font-mono text-[8px] font-semibold tracking-wider uppercase backdrop-blur-md transition-colors ${
-          isSelected
-            ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
-            : isHovered
-              ? "border-[#C8A97E]/75 bg-[#0B0D10]/90 text-[#F5F5F7]"
-              : "border-[#2A2E35]/80 bg-[#0B0D10]/75 text-[#E2E8F0]"
-        }`}
-      >
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${getStageDotClass(bay)}`}
+    <group position={position}>
+      {/* Brushed Steel Fascia Mounting Plate */}
+      <mesh castShadow>
+        <boxGeometry args={[3.4, 0.44, 0.14]} />
+        <meshStandardMaterial
+          color="#0F141D"
+          metalness={0.75}
+          roughness={0.32}
         />
-        {bay.occupied ? (
-          <span>
-            {bay.bayNumber} • {getStageShortLabel(bay.stageId)} •{" "}
-            {bay.elapsedMinutes ?? 1}m
-          </span>
-        ) : (
-          <span className="text-[#94A3B8]">{bay.bayNumber} • OPEN</span>
-        )}
-      </div>
-    </Html>
+      </mesh>
+      <mesh position={[0, -0.23, 0.05]}>
+        <boxGeometry args={[3.42, 0.04, 0.06]} />
+        <meshStandardMaterial
+          color={isSelected || isHovered ? "#C8A97E" : "#334155"}
+          emissive={isSelected || isHovered ? "#C8A97E" : "#000000"}
+          emissiveIntensity={isSelected || isHovered ? 0.85 : 0}
+        />
+      </mesh>
+
+      <Html position={[0, 0, 0.14]} center distanceFactor={16}>
+        <div
+          className={`pointer-events-none flex items-center gap-2 whitespace-nowrap border px-2.5 py-1 font-mono text-[8px] font-bold tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors ${
+            isSelected
+              ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
+              : isHovered
+                ? "border-[#C8A97E]/80 bg-[#0B0D10]/95 text-[#F5F5F7]"
+                : "border-[#2A2E35] bg-[#0B0D10]/90 text-[#F5F5F7]"
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${getStageDotClass(bay)}`}
+          />
+          <span>{bay.bayNumber}</span>
+          <span className="text-[#475569]">|</span>
+          {bay.occupied ? (
+            <>
+              <span className="text-[#C8A97E]">
+                {getStageShortLabel(bay.stageId)}
+              </span>
+              <span className="text-[#475569]">•</span>
+              <span className="text-[#E2E8F0]">
+                {bay.plate ?? `${bay.elapsedMinutes ?? 1}m`}
+              </span>
+            </>
+          ) : (
+            <span className="text-[#94A3B8]">OPEN</span>
+          )}
+        </div>
+      </Html>
+    </group>
   );
 }
 
@@ -248,14 +285,21 @@ function SculptedVehicle({
   paintColor,
   stageId,
   lightingMode = "night",
+  braking = false,
+  brakeStateRef,
 }: {
   position?: [number, number, number];
   rotationY?: number;
   paintColor: string;
   stageId?: string;
   lightingMode?: LightingShiftMode;
+  braking?: boolean;
+  brakeStateRef?: React.MutableRefObject<boolean>;
 }) {
   const headlightMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const leftBrakeMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rightBrakeMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const centerBrakeMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   useFrame((state) => {
     if (headlightMatRef.current) {
@@ -264,6 +308,20 @@ function SculptedVehicle({
         stageId === "ready"
           ? baseIntensity + 0.3 + Math.sin(state.clock.elapsedTime * 2.6) * 0.4
           : baseIntensity;
+    }
+
+    const isBraking = braking || Boolean(brakeStateRef?.current);
+    const brakeIntensity = isBraking ? 2.2 : lightingMode === "day" ? 0.35 : 0.8;
+    const centerIntensity = isBraking ? 2.2 : lightingMode === "day" ? 0.2 : 0.45;
+
+    if (leftBrakeMatRef.current) {
+      leftBrakeMatRef.current.emissiveIntensity = brakeIntensity;
+    }
+    if (rightBrakeMatRef.current) {
+      rightBrakeMatRef.current.emissiveIntensity = brakeIntensity;
+    }
+    if (centerBrakeMatRef.current) {
+      centerBrakeMatRef.current.emissiveIntensity = centerIntensity;
     }
   });
 
@@ -392,23 +450,32 @@ function SculptedVehicle({
         </mesh>
       ))}
 
-      {/* Dual Red Tail Lights */}
-      {[-0.64, 0.64].map((tx, i) => (
-        <mesh key={i} position={[tx, 0.52, 1.98]}>
-          <boxGeometry args={[0.42, 0.09, 0.04]} />
-          <meshStandardMaterial
-            color="#EF4444"
-            emissive="#EF4444"
-            emissiveIntensity={lightingMode === "day" ? 0.45 : 1.05}
-          />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.52, 1.98]}>
-        <boxGeometry args={[0.78, 0.035, 0.03]} />
+      {/* Dual Glowing Red Brake / Tail Lights + High-Mount Brake Strip */}
+      <mesh position={[-0.64, 0.52, 1.98]}>
+        <boxGeometry args={[0.42, 0.1, 0.045]} />
         <meshStandardMaterial
-          color="#DC2626"
-          emissive="#DC2626"
-          emissiveIntensity={lightingMode === "day" ? 0.35 : 0.7}
+          ref={leftBrakeMatRef}
+          color="#ef4444"
+          emissive="#ef4444"
+          emissiveIntensity={0.8}
+        />
+      </mesh>
+      <mesh position={[0.64, 0.52, 1.98]}>
+        <boxGeometry args={[0.42, 0.1, 0.045]} />
+        <meshStandardMaterial
+          ref={rightBrakeMatRef}
+          color="#ef4444"
+          emissive="#ef4444"
+          emissiveIntensity={0.8}
+        />
+      </mesh>
+      <mesh position={[0, 0.52, 1.98]}>
+        <boxGeometry args={[0.8, 0.045, 0.035]} />
+        <meshStandardMaterial
+          ref={centerBrakeMatRef}
+          color="#ef4444"
+          emissive="#ef4444"
+          emissiveIntensity={0.45}
         />
       </mesh>
 
@@ -501,7 +568,6 @@ function ArticulatedHuman({
     if (mode === "walk" && rootRef.current && waypoints && waypoints.length >= 2) {
       if (pauseTimerRef.current > 0) {
         pauseTimerRef.current = Math.max(0, pauseTimerRef.current - delta);
-        // Smoothly damp limbs to standing inspection pose during 2-second pause
         if (leftLegRef.current)
           leftLegRef.current.rotation.x = THREE.MathUtils.damp(
             leftLegRef.current.rotation.x,
@@ -549,7 +615,6 @@ function ArticulatedHuman({
 
       if (dist < 0.16) {
         wpIndexRef.current = (wpIndexRef.current + 1) % waypoints.length;
-        // 2-second inspection pause when reaching bay / stockroom waypoints
         pauseTimerRef.current = 2.0;
       } else {
         const step = Math.min(dist, walkSpeed * delta);
@@ -563,7 +628,6 @@ function ArticulatedHuman({
         while (diff < -Math.PI) diff += Math.PI * 2;
         rootRef.current.rotation.y += diff * Math.min(1, delta * 7);
 
-        // Speed-matched stride phase increment
         stridePhaseRef.current += actualSpeed * delta * 4.2;
         const swing = Math.sin(stridePhaseRef.current) * 0.52;
         if (leftLegRef.current) leftLegRef.current.rotation.x = swing;
@@ -617,14 +681,12 @@ function ArticulatedHuman({
       position={initialPos}
       rotation={[0, facingAngle, 0]}
     >
-      {/* Left Leg (Tightly Grounded at Y=0) */}
       <group ref={leftLegRef} position={[-0.09, 0.7, 0]}>
         <mesh position={[0, -0.35, 0]} castShadow>
           <boxGeometry args={[0.13, 0.7, 0.14]} />
           <meshStandardMaterial color="#172554" roughness={0.75} />
         </mesh>
       </group>
-      {/* Right Leg (Tightly Grounded at Y=0) */}
       <group ref={rightLegRef} position={[0.09, 0.7, 0]}>
         <mesh position={[0, -0.35, 0]} castShadow>
           <boxGeometry args={[0.13, 0.7, 0.14]} />
@@ -632,7 +694,6 @@ function ArticulatedHuman({
         </mesh>
       </group>
 
-      {/* Upper Body Group */}
       <group ref={torsoRef}>
         <mesh position={[0, 1.0, 0]} castShadow>
           <boxGeometry args={[torsoWidth, 0.54, 0.22]} />
@@ -650,7 +711,6 @@ function ArticulatedHuman({
           </mesh>
         )}
 
-        {/* Left Arm */}
         <group ref={leftArmRef} position={[-shoulderWidth * 0.58, 1.22, 0]}>
           <mesh position={[0, -0.22, 0]} castShadow>
             <boxGeometry args={[0.1, 0.44, 0.11]} />
@@ -658,7 +718,6 @@ function ArticulatedHuman({
           </mesh>
         </group>
 
-        {/* Right Arm + Optional Detailing Tool */}
         <group ref={rightArmRef} position={[shoulderWidth * 0.58, 1.22, 0]}>
           <mesh position={[0, -0.22, 0]} castShadow>
             <boxGeometry args={[0.1, 0.44, 0.11]} />
@@ -693,7 +752,6 @@ function ArticulatedHuman({
           )}
         </group>
 
-        {/* Head & Hair / Cap */}
         <mesh position={[0, 1.43, 0]} castShadow>
           <sphereGeometry args={[0.14, 14, 14]} />
           <meshStandardMaterial color={skinColor} roughness={0.65} />
@@ -721,26 +779,92 @@ function ArticulatedHuman({
 }
 
 /**
- * Exterior Street, Sidewalks, Streetlights, City Buildings, Passing Traffic & Pedestrians
+ * Exterior Street, Sidewalks, Streetlights, City Buildings, Yielding Traffic & Pedestrians
  * STRICTLY OUTSIDE the factory perimeter walls (Z > +6.0 or outside X: [-12.5, +12.5]).
  */
-function ExteriorEnvironment({ lightingMode }: { lightingMode: LightingShiftMode }) {
+function ExteriorEnvironment({
+  lightingMode,
+  entryTurnBlockingRef,
+}: {
+  lightingMode: LightingShiftMode;
+  entryTurnBlockingRef: React.MutableRefObject<boolean>;
+}) {
   const car1Ref = useRef<THREE.Group>(null);
   const car2Ref = useRef<THREE.Group>(null);
   const car3Ref = useRef<THREE.Group>(null);
 
+  const car1SpeedRef = useRef<number>(5.0);
+  const car2SpeedRef = useRef<number>(5.6);
+  const car3SpeedRef = useRef<number>(4.8);
+
+  const car1BrakeRef = useRef<boolean>(false);
+  const car2BrakeRef = useRef<boolean>(false);
+  const car3BrakeRef = useRef<boolean>(false);
+
+  const LANE_WRAP = 52;
+  const HALF_LANE = 26;
+  const EXTERIOR_SAFE_GAP = 7.4;
+
   useFrame((_, delta) => {
-    if (car1Ref.current) {
-      car1Ref.current.position.x -= delta * 5.2;
-      if (car1Ref.current.position.x < -25) car1Ref.current.position.x = 25;
+    const dt = Math.min(delta, 0.05);
+    const gateBusy = entryTurnBlockingRef.current;
+
+    // Inner lane (Z = 10.0) drives right-to-left (-X) past Entry Gate (X = -6.5)
+    if (car1Ref.current && car3Ref.current) {
+      const x1 = car1Ref.current.position.x;
+      const x3 = car3Ref.current.position.x;
+
+      // Wrapped distance ahead along -X direction
+      const dist1To3 = (x1 - x3 + LANE_WRAP) % LANE_WRAP;
+      const dist3To1 = (x3 - x1 + LANE_WRAP) % LANE_WRAP;
+
+      const yieldGate1 = gateBusy && x1 > -4.2 && x1 < 1.8;
+      const yieldGate3 = gateBusy && x3 > -4.2 && x3 < 1.8;
+
+      const mustStop1 =
+        yieldGate1 || (dist1To3 > 0.1 && dist1To3 < EXTERIOR_SAFE_GAP);
+      const mustStop3 =
+        yieldGate3 || (dist3To1 > 0.1 && dist3To1 < EXTERIOR_SAFE_GAP);
+
+      car1SpeedRef.current = THREE.MathUtils.damp(
+        car1SpeedRef.current,
+        mustStop1 ? 0 : 5.0,
+        5.5,
+        dt
+      );
+      car3SpeedRef.current = THREE.MathUtils.damp(
+        car3SpeedRef.current,
+        mustStop3 ? 0 : 4.8,
+        5.5,
+        dt
+      );
+
+      car1BrakeRef.current = mustStop1 || car1SpeedRef.current < 1.2;
+      car3BrakeRef.current = mustStop3 || car3SpeedRef.current < 1.2;
+
+      car1Ref.current.position.x -= car1SpeedRef.current * dt;
+      if (car1Ref.current.position.x < -HALF_LANE)
+        car1Ref.current.position.x = HALF_LANE;
+
+      car3Ref.current.position.x -= car3SpeedRef.current * dt;
+      if (car3Ref.current.position.x < -HALF_LANE)
+        car3Ref.current.position.x = HALF_LANE;
     }
+
+    // Outer lane (Z = 13.1) drives left-to-right (+X) and yields safely if turn-in blocks lane
     if (car2Ref.current) {
-      car2Ref.current.position.x += delta * 6.0;
-      if (car2Ref.current.position.x > 25) car2Ref.current.position.x = -25;
-    }
-    if (car3Ref.current) {
-      car3Ref.current.position.x -= delta * 4.4;
-      if (car3Ref.current.position.x < -25) car3Ref.current.position.x = 25;
+      const x2 = car2Ref.current.position.x;
+      const yieldGate2 = gateBusy && x2 < -8.5 && x2 > -14.2;
+      car2SpeedRef.current = THREE.MathUtils.damp(
+        car2SpeedRef.current,
+        yieldGate2 ? 0 : 5.6,
+        5.5,
+        dt
+      );
+      car2BrakeRef.current = yieldGate2 || car2SpeedRef.current < 1.2;
+      car2Ref.current.position.x += car2SpeedRef.current * dt;
+      if (car2Ref.current.position.x > HALF_LANE)
+        car2Ref.current.position.x = -HALF_LANE;
     }
   });
 
@@ -793,7 +917,7 @@ function ExteriorEnvironment({ lightingMode }: { lightingMode: LightingShiftMode
         <meshStandardMaterial color="#CBD5E1" roughness={0.6} />
       </mesh>
 
-      {/* Driveway Apron to Entry Gate */}
+      {/* Driveway Apron Connecting Road to Entry Gate */}
       <mesh position={[-6.5, 0.045, 7.2]} receiveShadow>
         <boxGeometry args={[4.4, 0.07, 2.5]} />
         <meshStandardMaterial color="#1D2432" roughness={0.6} />
@@ -825,69 +949,6 @@ function ExteriorEnvironment({ lightingMode }: { lightingMode: LightingShiftMode
         </group>
       ))}
 
-      {/* Prominent Monument Sign: "Z3 WASH FACTORY" */}
-      <group position={[2.2, 0, 6.55]}>
-        <mesh position={[0, 0.25, 0]} castShadow>
-          <boxGeometry args={[6.4, 0.5, 0.65]} />
-          <meshStandardMaterial color="#1E2532" roughness={0.5} />
-        </mesh>
-        {[-2.85, 2.85].map((cx, i) => (
-          <mesh key={i} position={[cx, 1.65, 0]} castShadow>
-            <boxGeometry args={[0.26, 2.4, 0.38]} />
-            <meshStandardMaterial
-              color="#334155"
-              metalness={0.85}
-              roughness={0.28}
-            />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.95, 0]} castShadow>
-          <boxGeometry args={[5.8, 1.35, 0.32]} />
-          <meshStandardMaterial
-            color="#0B0D10"
-            metalness={0.5}
-            roughness={0.3}
-          />
-        </mesh>
-        <mesh position={[0, 2.7, 0]}>
-          <boxGeometry args={[6.0, 0.14, 0.38]} />
-          <meshStandardMaterial
-            color="#C8A97E"
-            emissive="#C8A97E"
-            emissiveIntensity={isDay ? 0.15 : 0.45}
-            metalness={0.85}
-            roughness={0.22}
-          />
-        </mesh>
-        <mesh position={[0, 1.26, 0]}>
-          <boxGeometry args={[5.9, 0.08, 0.36]} />
-          <meshStandardMaterial
-            color="#C8A97E"
-            emissive="#C8A97E"
-            emissiveIntensity={isDay ? 0.15 : 0.35}
-            metalness={0.85}
-          />
-        </mesh>
-        {!isDay && (
-          <pointLight
-            position={[0, 2.1, 1.2]}
-            intensity={0.9}
-            distance={5}
-            color="#FFF3D6"
-          />
-        )}
-        <Html position={[0, 1.95, 0.22]} center distanceFactor={14}>
-          <div className="pointer-events-none select-none border border-[#C8A97E]/70 bg-[#0B0D10]/95 px-4 py-1.5 text-center shadow-xl">
-            <div className="font-mono text-[8px] tracking-[0.28em] text-[#C8A97E] uppercase">
-              Z3 CONNECT STUDIO
-            </div>
-            <div className="whitespace-nowrap font-display text-lg font-extrabold tracking-[0.18em] text-[#F5F5F7]">
-              Z3 WASH FACTORY
-            </div>
-          </div>
-        </Html>
-      </group>
-
       {/* Surrounding Low-Poly City Buildings (Strictly Outside) */}
       {EXTERIOR_BUILDINGS.map((b, i) => (
         <group key={i} position={b.pos}>
@@ -914,26 +975,29 @@ function ExteriorEnvironment({ lightingMode }: { lightingMode: LightingShiftMode
         </group>
       ))}
 
-      {/* 3 Passing Cars Smoothly Driving Along Exterior Street */}
+      {/* 3 Passing Exterior Cars with Yielding & Brake Light Logic */}
       <group ref={car1Ref} position={[12, 0.02, 10.0]}>
         <SculptedVehicle
           rotationY={Math.PI / 2}
           paintColor="#1D3B6E"
           lightingMode={lightingMode}
+          brakeStateRef={car1BrakeRef}
         />
       </group>
-      <group ref={car2Ref} position={[-14, 0.02, 13.1]}>
+      <group ref={car2Ref} position={[-16, 0.02, 13.1]}>
         <SculptedVehicle
           rotationY={-Math.PI / 2}
           paintColor="#94A3B8"
           lightingMode={lightingMode}
+          brakeStateRef={car2BrakeRef}
         />
       </group>
-      <group ref={car3Ref} position={[-4, 0.02, 10.0]}>
+      <group ref={car3Ref} position={[22, 0.02, 10.0]}>
         <SculptedVehicle
           rotationY={Math.PI / 2}
           paintColor="#EEF2F7"
           lightingMode={lightingMode}
+          brakeStateRef={car3BrakeRef}
         />
       </group>
 
@@ -1058,7 +1122,8 @@ function FactoryPerimeter() {
 }
 
 /**
- * Entry Gate: Security Booth + Boom Barrier + ANPR Arch + Live Queue Readout + Hover Highlight
+ * Entry Gate + Interior Queue Controller
+ * Enforces SAFE_GAP = 1.6 units against Bay 01 wash car and illuminates red brake lights at HOLD/WAIT line.
  */
 function EntryGateSystem({
   demoActive,
@@ -1069,6 +1134,9 @@ function EntryGateSystem({
   isHovered,
   onHoverChange,
   onSelectEntryGate,
+  bay1Occupied,
+  bay1WorldZRef,
+  entryTurnBlockingRef,
 }: {
   demoActive?: boolean;
   demoPhaseIndex?: number;
@@ -1078,48 +1146,117 @@ function EntryGateSystem({
   isHovered: boolean;
   onHoverChange: (hovered: boolean) => void;
   onSelectEntryGate: () => void;
+  bay1Occupied: boolean;
+  bay1WorldZRef: React.MutableRefObject<number>;
+  entryTurnBlockingRef: React.MutableRefObject<boolean>;
 }) {
   const approachCarRef = useRef<THREE.Group>(null);
   const barrierArmRef = useRef<THREE.Group>(null);
   const scanPulseMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const badgeRef = useRef<THREE.Group>(null);
+  const entryBrakeRef = useRef<boolean>(false);
+
+  const carWorldXRef = useRef<number>(-6.5);
+  const carWorldZRef = useRef<number>(9.2);
+  const phaseTimerRef = useRef<number>(0);
 
   useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
-    const cycle = demoActive && demoPhaseIndex === 1 ? 5.2 : t % 10;
-    let targetZ = 8.4;
-    if (cycle < 2.2) {
-      targetZ = THREE.MathUtils.lerp(8.6, 7.0, cycle / 2.2);
-    } else if (cycle < 5.0) {
+    phaseTimerRef.current = (phaseTimerRef.current + dt) % 14;
+
+    const holdLineZ = 2.4; // Right at painted STOP / WAIT HERE line before Bay 01
+    const bay1Z = bay1WorldZRef.current;
+
+    // Determine desired target Z & X for the incoming queue car
+    let targetX = -6.5;
+    let targetZ = 9.2;
+
+    if (demoActive && demoPhaseIndex === 1) {
+      targetX = -6.5;
+      targetZ = 6.9;
+    } else if (phaseTimerRef.current < 2.2) {
+      // Approach Entry Gate from exterior turn-in
+      targetX = -6.5;
+      targetZ = 7.2;
+    } else if (phaseTimerRef.current < 4.5) {
+      // Hold at ANPR scanner & wait for boom barrier
+      targetX = -6.5;
       targetZ = 7.0;
-    } else if (cycle < 8.4) {
-      targetZ = THREE.MathUtils.lerp(7.0, 2.3, (cycle - 5.0) / 3.4);
+    } else if (phaseTimerRef.current < 10.8) {
+      // Drive inside compound toward Bay 01 approach HOLD / WAIT line
+      targetX = -8.2;
+      // Strict interior collision check: maintain SAFE_GAP (MIN_CENTER_SPACING = 5.5) behind Bay 01 car
+      const bay1Blocking =
+        bay1Occupied && bay1Z > holdLineZ - MIN_CENTER_SPACING;
+      targetZ = bay1Blocking ? holdLineZ : 1.0;
     } else {
-      targetZ = 8.6;
+      // Cycle next incoming car from exterior turn-in lane
+      carWorldXRef.current = -6.5;
+      carWorldZRef.current = 9.6;
+      targetX = -6.5;
+      targetZ = 9.6;
     }
 
+    const prevZ = carWorldZRef.current;
+    // Clamp Z so bumper-to-bumper gap with Bay 01 never drops below SAFE_GAP = 1.6
+    const safeMinZ = bay1Occupied ? bay1Z + MIN_CENTER_SPACING : -1.0;
+    const clampedTargetZ = Math.max(targetZ, safeMinZ);
+
+    carWorldZRef.current = THREE.MathUtils.damp(
+      carWorldZRef.current,
+      clampedTargetZ,
+      3.8,
+      dt
+    );
+    carWorldXRef.current = THREE.MathUtils.damp(
+      carWorldXRef.current,
+      carWorldZRef.current < 5.2 ? targetX : -6.5,
+      3.6,
+      dt
+    );
+
+    const speedZ = Math.abs(carWorldZRef.current - prevZ) / Math.max(dt, 0.001);
+    const isStoppedOrWaiting = speedZ < 0.45;
+    entryBrakeRef.current = isStoppedOrWaiting;
+
+    // Signal exterior traffic when this car is turning in / waiting at the gate
+    entryTurnBlockingRef.current =
+      carWorldZRef.current > 5.3 && carWorldZRef.current < 10.6;
+
     if (approachCarRef.current) {
-      approachCarRef.current.position.z = THREE.MathUtils.damp(
-        approachCarRef.current.position.z,
-        targetZ,
-        5.0,
-        delta
+      approachCarRef.current.position.x = carWorldXRef.current;
+      approachCarRef.current.position.z = carWorldZRef.current;
+      // Subtle steering yaw while shifting from gate X=-6.5 to Bay 01 lane X=-8.2
+      const dxToLane = targetX - carWorldXRef.current;
+      const steerYaw =
+        carWorldZRef.current < 5.2 && Math.abs(dxToLane) > 0.1
+          ? THREE.MathUtils.clamp(-dxToLane * 0.25, -0.35, 0.35)
+          : 0;
+      approachCarRef.current.rotation.y = THREE.MathUtils.damp(
+        approachCarRef.current.rotation.y,
+        steerYaw,
+        6,
+        dt
       );
     }
 
-    const carNearGate = targetZ < 7.6 && targetZ > 4.2;
+    const carNearGate =
+      carWorldZRef.current < 7.6 && carWorldZRef.current > 4.2;
     if (barrierArmRef.current) {
       const desiredAngle = carNearGate ? 1.18 : 0;
       barrierArmRef.current.rotation.z = THREE.MathUtils.damp(
         barrierArmRef.current.rotation.z,
         desiredAngle,
         5.5,
-        delta
+        dt
       );
     }
 
     if (scanPulseMatRef.current) {
-      const pulse = carNearGate ? 0.25 + Math.abs(Math.sin(t * 5.0)) * 0.35 : 0.08;
+      const pulse = carNearGate
+        ? 0.25 + Math.abs(Math.sin(t * 5.0)) * 0.35
+        : 0.08;
       scanPulseMatRef.current.opacity = pulse;
       scanPulseMatRef.current.emissiveIntensity = carNearGate ? 1.5 : 0.5;
     }
@@ -1234,7 +1371,7 @@ function EntryGateSystem({
           />
         </mesh>
 
-        {/* Crisp Live Queue & Wait Readout Pill Above ANPR Gate */}
+        {/* Live Queue & Wait Readout Pill Above ANPR Gate */}
         <group ref={badgeRef} position={[0, 4.45, 0]}>
           <Html center distanceFactor={16}>
             <div
@@ -1253,12 +1390,13 @@ function EntryGateSystem({
         </group>
       </group>
 
-      {/* Incoming Animated Vehicle */}
-      <group ref={approachCarRef} position={[-6.5, 0, 8.4]}>
+      {/* Incoming Queued Vehicle (Strictly Enforcing SAFE_GAP & Brake Lights) */}
+      <group ref={approachCarRef} position={[-6.5, 0, 9.2]}>
         <SculptedVehicle
           paintColor="#EEF2F7"
           stageId="checked_in"
           lightingMode={lightingMode}
+          brakeStateRef={entryBrakeRef}
         />
       </group>
     </group>
@@ -1267,7 +1405,7 @@ function EntryGateSystem({
 
 /**
  * BAY 01: Yellow & Blue Automatic Gantry Car Wash Machine
- * Wet Epoxy Sheen + Active Puddle Ripples + Proximity-Triggered Brushes & Sprays
+ * Top-Mounted Bay Header + Wet Sheen + Puddle Ripples + Proximity-Triggered Brushes & Sprays
  */
 function AutomaticCarWashBay({
   bay,
@@ -1277,6 +1415,7 @@ function AutomaticCarWashBay({
   lightingMode,
   onHoverChange,
   onSelectBay,
+  bay1WorldZRef,
 }: {
   bay: ControlTowerBay;
   bx: number;
@@ -1285,6 +1424,7 @@ function AutomaticCarWashBay({
   lightingMode: LightingShiftMode;
   onHoverChange: (hovered: boolean) => void;
   onSelectBay: (bayNumber: string) => void;
+  bay1WorldZRef: React.MutableRefObject<number>;
 }) {
   const carRef = useRef<THREE.Group>(null);
   const leftBrushRef = useRef<THREE.Mesh>(null);
@@ -1295,31 +1435,42 @@ function AutomaticCarWashBay({
   const ripple1Ref = useRef<THREE.Mesh>(null);
   const ripple2Ref = useRef<THREE.Mesh>(null);
   const brushSpeedRef = useRef<number>(0);
+  const bay1BrakeRef = useRef<boolean>(false);
 
   const gantryLocalZ = -0.35;
+  const bayOriginZ = -2.6;
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
-    let carLocalZ = 999;
+    let carLocalZ = -999;
+    let isBraking = false;
 
     if (bay.occupied && carRef.current) {
       const cycle = t % 12;
-      if (cycle < 2.2) {
-        carLocalZ = 2.65;
+      if (cycle < 2.0) {
+        carLocalZ = 1.75; // Staged neatly at bay front before gantry
+        isBraking = true;
       } else if (cycle < 4.5) {
-        carLocalZ = THREE.MathUtils.lerp(2.65, -0.35, (cycle - 2.2) / 2.3);
-      } else if (cycle < 7.8) {
-        carLocalZ = -0.35;
-      } else if (cycle < 9.8) {
-        carLocalZ = THREE.MathUtils.lerp(-0.35, -3.1, (cycle - 7.8) / 2.0);
+        carLocalZ = THREE.MathUtils.lerp(1.75, -0.35, (cycle - 2.0) / 2.5);
+      } else if (cycle < 8.0) {
+        carLocalZ = -0.35; // Centered inside automatic wash tunnel
+        isBraking = true;
+      } else if (cycle < 10.2) {
+        carLocalZ = THREE.MathUtils.lerp(-0.35, -2.5, (cycle - 8.0) / 2.2);
       } else {
-        carLocalZ = -3.1;
+        carLocalZ = -2.5; // Cleared wash zone inside bay rear
+        isBraking = true;
       }
       carRef.current.position.z = carLocalZ;
+      bay1WorldZRef.current = bayOriginZ + carLocalZ;
+    } else {
+      bay1WorldZRef.current = -999;
     }
 
+    bay1BrakeRef.current = isBraking;
+
     const inWashZone =
-      bay.occupied && Math.abs(carLocalZ - gantryLocalZ) < 1.95;
+      bay.occupied && Math.abs(carLocalZ - gantryLocalZ) < 1.85;
 
     brushSpeedRef.current = THREE.MathUtils.damp(
       brushSpeedRef.current,
@@ -1350,7 +1501,6 @@ function AutomaticCarWashBay({
       }
     }
 
-    // Subtle animated translucent puddle ripples ONLY while wash brushes/sprays are active
     if (rippleGroupRef.current) {
       rippleGroupRef.current.visible = sprayActive;
       if (sprayActive) {
@@ -1380,7 +1530,7 @@ function AutomaticCarWashBay({
 
   return (
     <group
-      position={[bx, 0, -2.6]}
+      position={[bx, 0, bayOriginZ]}
       onClick={(e) => {
         e.stopPropagation();
         onSelectBay(bay.bayNumber);
@@ -1395,7 +1545,7 @@ function AutomaticCarWashBay({
         onHoverChange(false);
       }}
     >
-      {/* Wet Blue-Slate Epoxy Pad (roughness 0.12 for realistic wet floor sheen) */}
+      {/* Wet Blue-Slate Epoxy Pad */}
       <mesh position={[0, 0.012, 0]} receiveShadow>
         <boxGeometry args={[4.2, 0.024, 6.8]} />
         <meshStandardMaterial
@@ -1421,7 +1571,23 @@ function AutomaticCarWashBay({
         />
       </mesh>
 
-      {/* Subtle Animated Translucent Puddle Ripples (Visible Only When Spray Active) */}
+      {/* Painted Yellow "STOP / WAIT HERE" Line Right Before Wash Tunnel */}
+      <mesh position={[0, 0.026, 3.85]}>
+        <boxGeometry args={[3.9, 0.012, 0.16]} />
+        <meshStandardMaterial color="#EAB308" roughness={0.45} />
+      </mesh>
+      <Html
+        position={[0, 0.032, 4.18]}
+        transform
+        rotation={[-Math.PI / 2, 0, 0]}
+        distanceFactor={12}
+      >
+        <div className="pointer-events-none select-none whitespace-nowrap font-mono text-[8px] font-bold tracking-[0.2em] text-amber-400/90 uppercase">
+          STOP / WAIT HERE
+        </div>
+      </Html>
+
+      {/* Animated Translucent Puddle Ripples */}
       <group
         ref={rippleGroupRef}
         position={[0, 0.028, gantryLocalZ]}
@@ -1495,6 +1661,14 @@ function AutomaticCarWashBay({
           <meshStandardMaterial color="#EAB308" roughness={0.35} />
         </mesh>
 
+        {/* Top-Mounted Bay Header Directly on Wash Machine Overhead Bridge */}
+        <TopBayHeaderBoard
+          bay={bay}
+          position={[0, 3.8, 0.65]}
+          isSelected={isSelected}
+          isHovered={isHovered}
+        />
+
         {[-0.45, 0.45].map((nz, idx) => (
           <mesh key={idx} position={[0, 2.72, nz]}>
             <boxGeometry args={[2.9, 0.06, 0.06]} />
@@ -1547,21 +1721,15 @@ function AutomaticCarWashBay({
       </group>
 
       {bay.occupied && (
-        <group ref={carRef} position={[0, 0, 2.4]}>
+        <group ref={carRef} position={[0, 0, 1.75]}>
           <SculptedVehicle
             paintColor={INDIAN_CAR_PAINTS["BAY 01"]}
             stageId={bay.stageId}
             lightingMode={lightingMode}
+            brakeStateRef={bay1BrakeRef}
           />
         </group>
       )}
-
-      {/* Minimal Floating Stage Pill */}
-      <MinimalBayStagePill
-        bay={bay}
-        isSelected={isSelected}
-        isHovered={isHovered}
-      />
     </group>
   );
 }
@@ -1695,6 +1863,14 @@ function RedServiceCanopyBay({
           />
         </mesh>
 
+        {/* Top-Mounted Bay Header Directly on Red Canopy Front Beam */}
+        <TopBayHeaderBoard
+          bay={bay}
+          position={[0, 4.08, 2.08]}
+          isSelected={isSelected}
+          isHovered={isHovered}
+        />
+
         <mesh position={[0, 3.55, 0]}>
           <boxGeometry args={[2.8, 0.06, 0.14]} />
           <meshStandardMaterial
@@ -1736,6 +1912,7 @@ function RedServiceCanopyBay({
           paintColor={paintColor}
           stageId={bay.stageId}
           lightingMode={lightingMode}
+          braking
         />
       )}
 
@@ -1750,18 +1927,13 @@ function RedServiceCanopyBay({
           heldTool="hose"
         />
       )}
-
-      <MinimalBayStagePill
-        bay={bay}
-        isSelected={isSelected}
-        isHovered={isHovered}
-      />
     </group>
   );
 }
 
 /**
  * BAY 04: Detailing & Paint/Polish Bay
+ * Top-Mounted Bay Header + Partial Industrial Wall + Hazard Stripes + Chemical Rack + Tool Cart
  */
 function DetailingPolishBay({
   bay,
@@ -1815,7 +1987,6 @@ function DetailingPolishBay({
         />
       </mesh>
 
-      {/* Hover/Selected Gold Floor Outline */}
       {(isHovered || isSelected) && (
         <mesh position={[0, 0.027, 3.34]}>
           <boxGeometry args={[4.3, 0.016, 0.1]} />
@@ -1869,6 +2040,28 @@ function DetailingPolishBay({
         </div>
       </Html>
 
+      {/* Front Overhead Truss Supporting Bay 04 Header */}
+      <mesh position={[-2.1, 1.85, 2.2]} castShadow>
+        <boxGeometry args={[0.14, 3.7, 0.14]} />
+        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
+      </mesh>
+      <mesh position={[2.1, 1.85, 2.2]} castShadow>
+        <boxGeometry args={[0.14, 3.7, 0.14]} />
+        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 3.68, 2.2]} castShadow>
+        <boxGeometry args={[4.35, 0.18, 0.18]} />
+        <meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.35} />
+      </mesh>
+
+      <TopBayHeaderBoard
+        bay={bay}
+        position={[0, 4.08, 2.2]}
+        isSelected={isSelected}
+        isHovered={isHovered}
+      />
+
+      {/* Light-Industrial Partition Wall */}
       <mesh position={[2.18, 1.55, -0.3]} castShadow receiveShadow>
         <boxGeometry args={[0.14, 3.1, 5.6]} />
         <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.25} />
@@ -1939,6 +2132,7 @@ function DetailingPolishBay({
           paintColor={INDIAN_CAR_PAINTS["BAY 04"]}
           stageId={bay.stageId}
           lightingMode={lightingMode}
+          braking
         />
       )}
 
@@ -1967,12 +2161,6 @@ function DetailingPolishBay({
           />
         </>
       )}
-
-      <MinimalBayStagePill
-        bay={bay}
-        isSelected={isSelected}
-        isHovered={isHovered}
-      />
     </group>
   );
 }
@@ -2033,7 +2221,6 @@ function StockroomAndShowroom({
           />
         </mesh>
 
-        {/* Stockroom Border Highlight on Hover / Selection */}
         <mesh position={[-1.42, 0.028, 0]}>
           <boxGeometry args={[0.07, 0.016, 4.4]} />
           <meshStandardMaterial
@@ -2189,6 +2376,46 @@ function StockroomAndShowroom({
   );
 }
 
+/**
+ * Subtle Painted Interior Floor Lane Markings & Direction Arrows
+ */
+function InteriorFloorLaneMarkings() {
+  return (
+    <group position={[0, 0.02, 0]}>
+      {/* Main interior transfer lane guide strip from Entry Gate to Wash/Service bays */}
+      <mesh position={[-0.5, 0, 2.3]}>
+        <boxGeometry args={[15.5, 0.008, 0.06]} />
+        <meshStandardMaterial color="#334155" roughness={0.6} />
+      </mesh>
+      {/* Subtle lane chevron arrows guiding cars from Entry Gate (X=-6.5) toward Bays */}
+      {[4.4, 3.3].map((az, idx) => (
+        <group key={idx} position={[-6.5, 0, az]}>
+          <mesh position={[-0.22, 0, 0]} rotation={[0, 0.55, 0]}>
+            <boxGeometry args={[0.07, 0.008, 0.45]} />
+            <meshStandardMaterial color="#C8A97E" roughness={0.5} />
+          </mesh>
+          <mesh position={[0.22, 0, 0]} rotation={[0, -0.55, 0]}>
+            <boxGeometry args={[0.07, 0.008, 0.45]} />
+            <meshStandardMaterial color="#C8A97E" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {[-4.2, 0.8, 5.2].map((ax, idx) => (
+        <group key={idx} position={[ax, 0, 2.0]} rotation={[0, -Math.PI / 2, 0]}>
+          <mesh position={[-0.18, 0, 0]} rotation={[0, 0.55, 0]}>
+            <boxGeometry args={[0.06, 0.008, 0.36]} />
+            <meshStandardMaterial color="#64748B" roughness={0.6} />
+          </mesh>
+          <mesh position={[0.18, 0, 0]} rotation={[0, -0.55, 0]}>
+            <boxGeometry args={[0.06, 0.008, 0.36]} />
+            <meshStandardMaterial color="#64748B" roughness={0.6} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function CameraRig({
   cameraTarget,
   cameraPosition,
@@ -2327,6 +2554,10 @@ function FactoryScene({
 }) {
   const isDay = lightingMode === "day";
 
+  // Shared live traffic & interior collision refs
+  const bay1WorldZRef = useRef<number>(-999);
+  const entryTurnBlockingRef = useRef<boolean>(false);
+
   const bay1 = bays.find((b) => b.bayNumber === "BAY 01") ?? {
     bayNumber: "BAY 01",
     occupied: false,
@@ -2412,7 +2643,6 @@ function FactoryScene({
         fadeStrength={1.0}
       />
 
-      {/* Tightly Grounded Contact Shadows at Bay Pad Height (y = 0.026) */}
       <ContactShadows
         position={[0, 0.026, -1.25]}
         opacity={isDay ? 0.52 : 0.55}
@@ -2424,7 +2654,9 @@ function FactoryScene({
         color="#020617"
       />
 
-      {/* Back Wall */}
+      <InteriorFloorLaneMarkings />
+
+      {/* Back Wall + Top Roofline Architectural "Z3 WASH FACTORY" Fascia Sign */}
       <group position={[0, 0, -8.5]}>
         <mesh position={[0, 3.0, 0]}>
           <boxGeometry args={[25.0, 6.0, 0.16]} />
@@ -2468,6 +2700,7 @@ function FactoryScene({
           </mesh>
         ))}
 
+        {/* Upper Steel Roofline Beam */}
         <mesh position={[0, 5.9, 0.14]} castShadow>
           <boxGeometry args={[25.2, 0.44, 0.38]} />
           <meshStandardMaterial color="#131926" metalness={0.75} roughness={0.4} />
@@ -2477,19 +2710,65 @@ function FactoryScene({
           <meshStandardMaterial
             color="#C8A97E"
             emissive="#C8A97E"
-            emissiveIntensity={0.35}
+            emissiveIntensity={isDay ? 0.2 : 0.45}
           />
         </mesh>
 
-        <Html position={[0, 5.9, 0.44]} center distanceFactor={18}>
-          <div className="pointer-events-none whitespace-nowrap border border-[#C8A97E]/55 bg-[#0B0D10]/90 px-3 py-1 font-mono text-[10px] font-bold tracking-[0.25em] text-[#C8A97E] uppercase">
-            {"Z3 WASH FACTORY · CONTROL TOWER"}
-          </div>
-        </Html>
+        {/* Prominent Illuminated Architectural Fascia Sign Mounted on Top Roofline */}
+        <group position={[0, 6.9, 0.24]}>
+          <mesh castShadow>
+            <boxGeometry args={[10.8, 1.48, 0.36]} />
+            <meshStandardMaterial
+              color="#0B0D10"
+              metalness={0.7}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh position={[0, 0.78, 0.04]}>
+            <boxGeometry args={[11.1, 0.14, 0.42]} />
+            <meshStandardMaterial
+              color="#C8A97E"
+              emissive="#C8A97E"
+              emissiveIntensity={isDay ? 0.22 : 0.6}
+              metalness={0.88}
+              roughness={0.2}
+            />
+          </mesh>
+          <mesh position={[0, -0.78, 0.04]}>
+            <boxGeometry args={[11.0, 0.09, 0.4]} />
+            <meshStandardMaterial
+              color="#C8A97E"
+              emissive="#C8A97E"
+              emissiveIntensity={isDay ? 0.18 : 0.45}
+              metalness={0.88}
+            />
+          </mesh>
+          {!isDay && (
+            <pointLight
+              position={[0, 0, 1.4]}
+              intensity={1.1}
+              distance={8}
+              color="#FFF3D6"
+            />
+          )}
+          <Html position={[0, 0, 0.28]} center distanceFactor={16}>
+            <div className="pointer-events-none select-none border border-[#C8A97E]/80 bg-[#0B0D10]/95 px-5 py-1.5 text-center shadow-2xl">
+              <div className="font-mono text-[8px] tracking-[0.28em] text-[#C8A97E] uppercase">
+                Z3 CONNECT · AUTOMOTIVE STUDIO
+              </div>
+              <div className="whitespace-nowrap font-display text-xl font-extrabold tracking-[0.2em] text-[#F5F5F7]">
+                Z3 WASH FACTORY
+              </div>
+            </div>
+          </Html>
+        </group>
       </group>
 
       <FactoryPerimeter />
-      <ExteriorEnvironment lightingMode={lightingMode} />
+      <ExteriorEnvironment
+        lightingMode={lightingMode}
+        entryTurnBlockingRef={entryTurnBlockingRef}
+      />
 
       <EntryGateSystem
         demoActive={demoActive}
@@ -2500,6 +2779,9 @@ function FactoryScene({
         isHovered={hoveredZone === "entry"}
         onHoverChange={(h) => onHoverZone(h ? "entry" : null)}
         onSelectEntryGate={onSelectEntryGate}
+        bay1Occupied={bay1.occupied}
+        bay1WorldZRef={bay1WorldZRef}
+        entryTurnBlockingRef={entryTurnBlockingRef}
       />
 
       <AutomaticCarWashBay
@@ -2510,6 +2792,7 @@ function FactoryScene({
         lightingMode={lightingMode}
         onHoverChange={(h) => onHoverBay(h ? "BAY 01" : null)}
         onSelectBay={onSelectBay}
+        bay1WorldZRef={bay1WorldZRef}
       />
       <RedServiceCanopyBay
         bay={bay2}
@@ -2706,7 +2989,7 @@ export default function FactoryControlTower({
       className="border-t border-[#2A2E35]/80 bg-transparent py-10"
     >
       <div className="w-full max-w-[1920px] mx-auto px-6 md:px-10 lg:px-12">
-        {/* Section Header + Top Bar Controls (Reset View + Day/Night Shift Toggle) */}
+        {/* Section Header + Top Bar Controls */}
         <div className="mb-5 flex flex-col justify-between gap-4 border-b border-[#2A2E35]/80 pb-5 lg:flex-row lg:items-end">
           <div>
             <span className="font-mono text-xs tracking-[0.22em] text-[#C8A97E] uppercase">
@@ -2716,9 +2999,9 @@ export default function FactoryControlTower({
               ARCHITECTURAL BAY FLOOR &amp; TELEMETRY VIEW
             </h2>
             <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#94A3B8]">
-              Live compound with wet wash-tunnel reflections, hoverable hotspots,
-              ANPR queue telemetry, speed-matched staff inspection loops, and
-              Day/Night shift lighting.
+              Yielding exterior road traffic, collision-safe interior queue with
+              brake-light indicators, top-mounted bay headers, and Day/Night
+              shift lighting.
             </p>
           </div>
 
@@ -2730,7 +3013,6 @@ export default function FactoryControlTower({
               </span>
             )}
 
-            {/* Compact Day / Night Shift Lighting Toggle */}
             <button
               type="button"
               onClick={() =>
@@ -2784,7 +3066,7 @@ export default function FactoryControlTower({
           </div>
         </div>
 
-        {/* 3D Canvas Viewport (dpr capped at 1.5 for 60 FPS across laptops & mobile) */}
+        {/* 3D Canvas Viewport */}
         <div className="relative h-[440px] w-full overflow-hidden border border-[#2A2E35]/80 bg-[#0c1220] sm:h-[530px] lg:h-[580px]">
           <Canvas
             shadows
@@ -2827,9 +3109,9 @@ export default function FactoryControlTower({
               Ready
             </span>
             <span className="text-[#2A2E35]">|</span>
-            <span className="inline-flex items-center gap-1.5 text-amber-300">
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
-              &gt;45m Bottleneck
+            <span className="inline-flex items-center gap-1.5 text-rose-300">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              Braking / Yield
             </span>
           </div>
 
