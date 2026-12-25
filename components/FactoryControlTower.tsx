@@ -195,86 +195,281 @@ function getStageShortLabel(stageId?: string): string {
   }
 }
 
-function getStageDotClass(bay: ControlTowerBay): string {
-  if (!bay.occupied) return "bg-slate-500";
-  if (bay.isBottleneck) return "bg-amber-400 animate-pulse";
+function getStageColorHex(bay: ControlTowerBay): string {
+  if (!bay.occupied) return "#64748B";
+  if (bay.isBottleneck) return "#F59E0B";
   switch (bay.stageId) {
     case "washing_completed":
-      return "bg-cyan-400";
+      return "#38BDF8";
     case "polishing":
     case "qc":
-      return "bg-[#C8A97E]";
+      return "#C8A97E";
     case "ready":
-      return "bg-emerald-400";
+      return "#10B981";
     default:
-      return "bg-sky-400";
+      return "#38BDF8";
   }
 }
 
 /**
- * Overhead Header Board Mounted Directly on Each Bay's Top Truss / Canopy Beam
+ * Guaranteed-Visible 3D CanvasTexture Signboard Mounted on the Top Roofline
+ * Renders crisp "Z3 WASH FACTORY" text directly on a dark navy metallic board with sky-blue border trim.
  */
-function TopBayHeaderBoard({
+function RooftopBrandSign({
+  position,
+  isDay,
+}: {
+  position: [number, number, number];
+  isDay: boolean;
+}) {
+  const brandTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048;
+    canvas.height = 240;
+    const ctx = canvas.getContext("2d");
+
+    if (ctx) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle top & bottom sky-blue inner hairline
+      ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.fillRect(40, 18, canvas.width - 80, 3);
+      ctx.fillRect(40, canvas.height - 21, canvas.width - 80, 3);
+
+      // Bold headline "Z3 WASH FACTORY"
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 124px system-ui, -apple-system, Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Z3 WASH FACTORY", canvas.width / 2, canvas.height / 2 + 4);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      brandTexture.dispose();
+    };
+  }, [brandTexture]);
+
+  return (
+    <group position={position} rotation={[0, 0, 0]}>
+      {/* Dark Navy Metallic Backing Board */}
+      <mesh castShadow>
+        <boxGeometry args={[13.8, 1.62, 0.26]} />
+        <meshStandardMaterial
+          color="#0f172a"
+          metalness={0.7}
+          roughness={0.28}
+        />
+      </mesh>
+
+      {/* Subtle Glowing Sky-Blue Perimeter Border Trim */}
+      <mesh position={[0, 0.81, 0.1]}>
+        <boxGeometry args={[13.9, 0.08, 0.1]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          emissive="#38bdf8"
+          emissiveIntensity={isDay ? 0.45 : 1.05}
+        />
+      </mesh>
+      <mesh position={[0, -0.81, 0.1]}>
+        <boxGeometry args={[13.9, 0.08, 0.1]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          emissive="#38bdf8"
+          emissiveIntensity={isDay ? 0.45 : 1.05}
+        />
+      </mesh>
+      <mesh position={[-6.91, 0, 0.1]}>
+        <boxGeometry args={[0.08, 1.68, 0.1]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          emissive="#38bdf8"
+          emissiveIntensity={isDay ? 0.45 : 1.05}
+        />
+      </mesh>
+      <mesh position={[6.91, 0, 0.1]}>
+        <boxGeometry args={[0.08, 1.68, 0.1]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          emissive="#38bdf8"
+          emissiveIntensity={isDay ? 0.45 : 1.05}
+        />
+      </mesh>
+
+      {/* Crisp Front-Facing Text Mesh Plane (Zero Z-Fighting) */}
+      <mesh position={[0, 0, 0.15]}>
+        <planeGeometry args={[13.2, 1.44]} />
+        <meshStandardMaterial
+          map={brandTexture}
+          emissive="#ffffff"
+          emissiveMap={brandTexture}
+          emissiveIntensity={isDay ? 0.35 : 0.85}
+          roughness={0.25}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Clean Architectural Bay Header Board Mounted Horizontally Along Upper Back-Wall Fascia
+ * Displays: Bold Bay Number, Color-Coded Stage Badge, and Live Car Plate • Elapsed Time.
+ */
+function BackWallBayHeaderBoard({
   bay,
   position,
   isSelected,
   isHovered,
+  isDay,
+  onSelect,
+  onHoverChange,
 }: {
   bay: ControlTowerBay;
   position: [number, number, number];
   isSelected: boolean;
   isHovered: boolean;
+  isDay: boolean;
+  onSelect: () => void;
+  onHoverChange: (hovered: boolean) => void;
 }) {
+  const accentHex = getStageColorHex(bay);
+  const stageText = bay.occupied ? getStageShortLabel(bay.stageId) : "OPEN";
+  const plateLine = bay.occupied
+    ? `${bay.plate ?? "ASSIGNED"} • ${bay.elapsedMinutes ?? 1}m`
+    : "BAY AVAILABLE";
+
+  const boardTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 280;
+    const ctx = canvas.getContext("2d");
+
+    if (ctx) {
+      // Dark navy board surface
+      ctx.fillStyle = isSelected ? "#162238" : "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle inner frame
+      ctx.strokeStyle =
+        isSelected || isHovered ? "#c8a97e" : "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+      // Top row left: Bold Bay Number
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 78px system-ui, -apple-system, Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(bay.bayNumber, 46, 92);
+
+      // Top row right: Color-coded Stage Badge
+      const badgeW = 340;
+      const badgeH = 74;
+      const badgeX = canvas.width - badgeW - 42;
+      const badgeY = 55;
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+
+      ctx.fillStyle = "#0b0d10";
+      ctx.font = "800 40px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(stageText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 2);
+
+      // Divider rule
+      ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.fillRect(46, 158, canvas.width - 92, 3);
+
+      // Bottom row: Live Car Plate & Elapsed Time
+      ctx.fillStyle = bay.occupied ? "#e2e8f0" : "#94a3b8";
+      ctx.font = "700 50px monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(plateLine, 46, 214);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
+  }, [
+    bay.bayNumber,
+    bay.occupied,
+    accentHex,
+    stageText,
+    plateLine,
+    isSelected,
+    isHovered,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      boardTexture.dispose();
+    };
+  }, [boardTexture]);
+
+  const trimColor = isSelected || isHovered ? "#c8a97e" : accentHex;
+
   return (
-    <group position={position}>
-      {/* Brushed Steel Fascia Mounting Plate */}
+    <group
+      position={position}
+      rotation={[0, 0, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+        onHoverChange(true);
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = "default";
+        onHoverChange(false);
+      }}
+    >
+      {/* Solid Dark Backing Panel */}
       <mesh castShadow>
-        <boxGeometry args={[3.4, 0.44, 0.14]} />
+        <boxGeometry args={[4.15, 1.15, 0.2]} />
         <meshStandardMaterial
-          color="#0F141D"
-          metalness={0.75}
+          color="#0f172a"
+          metalness={0.65}
           roughness={0.32}
         />
       </mesh>
-      <mesh position={[0, -0.23, 0.05]}>
-        <boxGeometry args={[3.42, 0.04, 0.06]} />
+
+      {/* Subtle Color-Coded Accent Strip */}
+      <mesh position={[0, 0.59, 0.06]}>
+        <boxGeometry args={[4.18, 0.055, 0.1]} />
         <meshStandardMaterial
-          color={isSelected || isHovered ? "#C8A97E" : "#334155"}
-          emissive={isSelected || isHovered ? "#C8A97E" : "#000000"}
-          emissiveIntensity={isSelected || isHovered ? 0.85 : 0}
+          color={trimColor}
+          emissive={trimColor}
+          emissiveIntensity={isDay ? 0.45 : 0.95}
         />
       </mesh>
 
-      <Html position={[0, 0, 0.14]} center distanceFactor={16}>
-        <div
-          className={`pointer-events-none flex items-center gap-2 whitespace-nowrap border px-2.5 py-1 font-mono text-[8px] font-bold tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors ${
-            isSelected
-              ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
-              : isHovered
-                ? "border-[#C8A97E]/80 bg-[#0B0D10]/95 text-[#F5F5F7]"
-                : "border-[#2A2E35] bg-[#0B0D10]/90 text-[#F5F5F7]"
-          }`}
-        >
-          <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${getStageDotClass(bay)}`}
-          />
-          <span>{bay.bayNumber}</span>
-          <span className="text-[#475569]">|</span>
-          {bay.occupied ? (
-            <>
-              <span className="text-[#C8A97E]">
-                {getStageShortLabel(bay.stageId)}
-              </span>
-              <span className="text-[#475569]">•</span>
-              <span className="text-[#E2E8F0]">
-                {bay.plate ?? `${bay.elapsedMinutes ?? 1}m`}
-              </span>
-            </>
-          ) : (
-            <span className="text-[#94A3B8]">OPEN</span>
-          )}
-        </div>
-      </Html>
+      {/* High-Contrast Front Face */}
+      <mesh position={[0, 0, 0.12]}>
+        <planeGeometry args={[3.95, 1.04]} />
+        <meshStandardMaterial
+          map={boardTexture}
+          emissive="#ffffff"
+          emissiveMap={boardTexture}
+          emissiveIntensity={isDay ? 0.35 : 0.8}
+          roughness={0.28}
+          toneMapped={false}
+        />
+      </mesh>
     </group>
   );
 }
@@ -1661,14 +1856,6 @@ function AutomaticCarWashBay({
           <meshStandardMaterial color="#EAB308" roughness={0.35} />
         </mesh>
 
-        {/* Top-Mounted Bay Header Directly on Wash Machine Overhead Bridge */}
-        <TopBayHeaderBoard
-          bay={bay}
-          position={[0, 3.8, 0.65]}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-
         {[-0.45, 0.45].map((nz, idx) => (
           <mesh key={idx} position={[0, 2.72, nz]}>
             <boxGeometry args={[2.9, 0.06, 0.06]} />
@@ -1863,14 +2050,6 @@ function RedServiceCanopyBay({
           />
         </mesh>
 
-        {/* Top-Mounted Bay Header Directly on Red Canopy Front Beam */}
-        <TopBayHeaderBoard
-          bay={bay}
-          position={[0, 4.08, 2.08]}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-
         <mesh position={[0, 3.55, 0]}>
           <boxGeometry args={[2.8, 0.06, 0.14]} />
           <meshStandardMaterial
@@ -2039,27 +2218,6 @@ function DetailingPolishBay({
           04
         </div>
       </Html>
-
-      {/* Front Overhead Truss Supporting Bay 04 Header */}
-      <mesh position={[-2.1, 1.85, 2.2]} castShadow>
-        <boxGeometry args={[0.14, 3.7, 0.14]} />
-        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
-      </mesh>
-      <mesh position={[2.1, 1.85, 2.2]} castShadow>
-        <boxGeometry args={[0.14, 3.7, 0.14]} />
-        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 3.68, 2.2]} castShadow>
-        <boxGeometry args={[4.35, 0.18, 0.18]} />
-        <meshStandardMaterial color="#1E293B" metalness={0.75} roughness={0.35} />
-      </mesh>
-
-      <TopBayHeaderBoard
-        bay={bay}
-        position={[0, 4.08, 2.2]}
-        isSelected={isSelected}
-        isHovered={isHovered}
-      />
 
       {/* Light-Industrial Partition Wall */}
       <mesh position={[2.18, 1.55, -0.3]} castShadow receiveShadow>
@@ -2708,60 +2866,33 @@ function FactoryScene({
         <mesh position={[0, 5.67, 0.34]}>
           <boxGeometry args={[24.6, 0.065, 0.04]} />
           <meshStandardMaterial
-            color="#C8A97E"
-            emissive="#C8A97E"
-            emissiveIntensity={isDay ? 0.2 : 0.45}
+            color="#38BDF8"
+            emissive="#38BDF8"
+            emissiveIntensity={isDay ? 0.25 : 0.6}
           />
         </mesh>
 
-        {/* Prominent Illuminated Architectural Fascia Sign Mounted on Top Roofline */}
-        <group position={[0, 6.9, 0.24]}>
-          <mesh castShadow>
-            <boxGeometry args={[10.8, 1.48, 0.36]} />
-            <meshStandardMaterial
-              color="#0B0D10"
-              metalness={0.7}
-              roughness={0.28}
+        {/* 4 Clean Evenly Spaced Back-Wall Bay Header Boards (Aligned Directly Above BAY 01-04) */}
+        {[bay1, bay2, bay3, bay4].map((bayItem) => {
+          const bx = BAY_X_POSITIONS[bayItem.bayNumber] ?? 0;
+          return (
+            <BackWallBayHeaderBoard
+              key={bayItem.bayNumber}
+              bay={bayItem}
+              position={[bx, 4.48, 0.52]}
+              isSelected={selectedBay === bayItem.bayNumber}
+              isHovered={hoveredBay === bayItem.bayNumber}
+              isDay={isDay}
+              onSelect={() => onSelectBay(bayItem.bayNumber)}
+              onHoverChange={(h) =>
+                onHoverBay(h ? bayItem.bayNumber : null)
+              }
             />
-          </mesh>
-          <mesh position={[0, 0.78, 0.04]}>
-            <boxGeometry args={[11.1, 0.14, 0.42]} />
-            <meshStandardMaterial
-              color="#C8A97E"
-              emissive="#C8A97E"
-              emissiveIntensity={isDay ? 0.22 : 0.6}
-              metalness={0.88}
-              roughness={0.2}
-            />
-          </mesh>
-          <mesh position={[0, -0.78, 0.04]}>
-            <boxGeometry args={[11.0, 0.09, 0.4]} />
-            <meshStandardMaterial
-              color="#C8A97E"
-              emissive="#C8A97E"
-              emissiveIntensity={isDay ? 0.18 : 0.45}
-              metalness={0.88}
-            />
-          </mesh>
-          {!isDay && (
-            <pointLight
-              position={[0, 0, 1.4]}
-              intensity={1.1}
-              distance={8}
-              color="#FFF3D6"
-            />
-          )}
-          <Html position={[0, 0, 0.28]} center distanceFactor={16}>
-            <div className="pointer-events-none select-none border border-[#C8A97E]/80 bg-[#0B0D10]/95 px-5 py-1.5 text-center shadow-2xl">
-              <div className="font-mono text-[8px] tracking-[0.28em] text-[#C8A97E] uppercase">
-                Z3 CONNECT · AUTOMOTIVE STUDIO
-              </div>
-              <div className="whitespace-nowrap font-display text-xl font-extrabold tracking-[0.2em] text-[#F5F5F7]">
-                Z3 WASH FACTORY
-              </div>
-            </div>
-          </Html>
-        </group>
+          );
+        })}
+
+        {/* Guaranteed-Visible "Z3 WASH FACTORY" Rooftop Fascia Signboard In Front of Roofline */}
+        <RooftopBrandSign position={[0, 6.25, 0.58]} isDay={isDay} />
       </group>
 
       <FactoryPerimeter />
