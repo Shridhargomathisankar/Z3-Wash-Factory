@@ -22,9 +22,11 @@ import {
   AlertTriangle,
   Boxes,
   CarFront,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
+  FileText,
   Moon,
   Pause,
   Play,
@@ -34,7 +36,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { StockItem } from "@/data/mockData";
+import { StockItem, formatInr } from "@/data/mockData";
 
 export interface ControlTowerBay {
   bayNumber: string;
@@ -2323,6 +2325,112 @@ function DetailingPolishBay({
   );
 }
 
+interface StockExecutiveMeta {
+  avgDailyBurnPct: number;
+  costPerWashInr: number;
+  expectedPct: number;
+  recommendedQty: string;
+  restockCostInr: number;
+}
+
+function getStockExecutiveMetrics(item: StockItem): StockExecutiveMeta {
+  const lower = item.name.toLowerCase();
+  if (lower.includes("snow")) {
+    return {
+      avgDailyBurnPct: 11,
+      costPerWashInr: 18,
+      expectedPct: 60,
+      recommendedQty: "2 × 20L Jerrycans",
+      restockCostInr: 3800,
+    };
+  }
+  if (lower.includes("shampoo")) {
+    return {
+      avgDailyBurnPct: 13,
+      costPerWashInr: 14,
+      expectedPct: 58,
+      recommendedQty: "2 × 20L Jerrycans",
+      restockCostInr: 3200,
+    };
+  }
+  if (lower.includes("ceramic")) {
+    return {
+      avgDailyBurnPct: 5.5,
+      costPerWashInr: 220,
+      expectedPct: 32,
+      recommendedQty: "15 Ceramic Coat Kits",
+      restockCostInr: 11250,
+    };
+  }
+  return {
+    avgDailyBurnPct: 8,
+    costPerWashInr: 12,
+    expectedPct: 65,
+    recommendedQty: "20 Microfiber Packs",
+    restockCostInr: 2400,
+  };
+}
+
+/**
+ * Translucent 20L Industrial Chemical Jerrycan with Live Liquid Level Scaling
+ */
+function ChemicalJerrycan({
+  position,
+  liquidColor,
+  emissiveColor,
+  percent,
+}: {
+  position: [number, number, number];
+  liquidColor: string;
+  emissiveColor: string;
+  percent: number;
+}) {
+  const clampedPct = Math.max(4, Math.min(100, percent));
+  const maxLiquidHeight = 0.44;
+  const liquidHeight = (clampedPct / 100) * maxLiquidHeight;
+  const liquidCenterY = 0.04 + liquidHeight / 2;
+
+  return (
+    <group position={position}>
+      {/* Internal Colored Chemical Liquid Mesh Scaling Live With Stock Percentage */}
+      <mesh position={[0, liquidCenterY, 0]}>
+        <boxGeometry args={[0.31, liquidHeight, 0.25]} />
+        <meshStandardMaterial
+          color={liquidColor}
+          emissive={emissiveColor}
+          emissiveIntensity={0.28}
+          roughness={0.25}
+        />
+      </mesh>
+
+      {/* Translucent 20L HDPE Jerrycan Shell */}
+      <mesh position={[0, 0.27, 0]} castShadow>
+        <boxGeometry args={[0.36, 0.52, 0.3]} />
+        <meshPhysicalMaterial
+          color="#E2E8F0"
+          transparent
+          opacity={0.34}
+          roughness={0.14}
+          clearcoat={1}
+          clearcoatRoughness={0.1}
+        />
+      </mesh>
+
+      {/* Molded Top Handle Bar */}
+      <mesh position={[0, 0.54, -0.05]}>
+        <boxGeometry args={[0.2, 0.06, 0.08]} />
+        <meshStandardMaterial color="#CBD5E1" roughness={0.4} />
+      </mesh>
+
+      {/* Threaded Cap */}
+      <mesh position={[0, 0.56, 0.08]}>
+        <cylinderGeometry args={[0.045, 0.05, 0.06, 12]} />
+        <meshStandardMaterial color={liquidColor} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
 /**
  * Stockroom Shelves + Showroom Pickup Desk
  */
@@ -2339,13 +2447,31 @@ function StockroomAndShowroom({
   onStockHoverChange: (hovered: boolean) => void;
   onSelectStockroom: () => void;
 }) {
-  const alertLightRef = useRef<THREE.MeshStandardMaterial>(null);
-  const lowStockExists = stock.some((s) => s.percent < s.reorderThreshold);
+  const ceramicGlowRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  const snowItem = stock.find((s) => s.name.toLowerCase().includes("snow"));
+  const shampooItem = stock.find((s) =>
+    s.name.toLowerCase().includes("shampoo")
+  );
+  const ceramicItem = stock.find((s) =>
+    s.name.toLowerCase().includes("ceramic")
+  );
+  const microItem = stock.find((s) =>
+    s.name.toLowerCase().includes("microfiber")
+  );
+
+  const snowPct = snowItem?.percent ?? 68;
+  const shampooPct = shampooItem?.percent ?? 42;
+  const ceramicPct = ceramicItem?.percent ?? 16;
+  const ceramicLow = ceramicPct < (ceramicItem?.reorderThreshold ?? 20);
+  const lowStockCount = stock.filter(
+    (s) => s.percent < s.reorderThreshold
+  ).length;
 
   useFrame((state) => {
-    if (alertLightRef.current && lowStockExists) {
-      alertLightRef.current.emissiveIntensity =
-        0.65 + Math.sin(state.clock.elapsedTime * 4.0) * 0.55;
+    if (ceramicGlowRef.current && ceramicLow) {
+      ceramicGlowRef.current.emissiveIntensity =
+        0.55 + Math.sin(state.clock.elapsedTime * 4.2) * 0.45;
     }
   });
 
@@ -2388,6 +2514,7 @@ function StockroomAndShowroom({
           />
         </mesh>
 
+        {/* Industrial Shelving Frame */}
         {[
           [-0.7, 1.5, -1.5],
           [0.7, 1.5, -1.5],
@@ -2404,6 +2531,7 @@ function StockroomAndShowroom({
           </mesh>
         ))}
 
+        {/* 3 Shelf Tiers */}
         {[0.55, 1.45, 2.35].map((shelfY) => (
           <mesh key={shelfY} position={[0, shelfY, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.48, 0.08, 3.1]} />
@@ -2415,66 +2543,139 @@ function StockroomAndShowroom({
           </mesh>
         ))}
 
-        <mesh position={[0, 0.9, -0.85]} castShadow>
-          <cylinderGeometry args={[0.28, 0.28, 0.62, 14]} />
-          <meshStandardMaterial color="#475569" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 0.9, 0.0]} castShadow>
-          <cylinderGeometry args={[0.28, 0.28, 0.62, 14]} />
-          <meshStandardMaterial color="#334155" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 0.85, 0.85]} castShadow>
-          <boxGeometry args={[0.68, 0.5, 0.7]} />
-          <meshStandardMaterial color="#C8A97E" roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.75, -0.75]} castShadow>
-          <boxGeometry args={[0.72, 0.48, 0.82]} />
-          <meshStandardMaterial color="#64748B" roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 1.75, 0.38]} castShadow>
-          <boxGeometry args={[0.78, 0.48, 0.92]} />
-          <meshStandardMaterial
-            ref={alertLightRef}
-            color={lowStockExists ? "#B91C1C" : "#C8A97E"}
-            emissive={lowStockExists ? "#EF4444" : "#000000"}
-            emissiveIntensity={lowStockExists ? 0.85 : 0}
-            roughness={0.4}
-          />
-        </mesh>
-        <mesh position={[0, 2.65, -0.2]} castShadow>
-          <boxGeometry args={[0.8, 0.48, 1.2]} />
-          <meshStandardMaterial color="#334155" roughness={0.55} />
-        </mesh>
+        {/* LOWER RACK (y = 0.59): Stacked Folded Bundles for Microfiber Packs */}
+        {[-0.95, 0.0, 0.95].map((bz, bIdx) => (
+          <group key={bIdx} position={[0, 0.59, bz]}>
+            {[
+              [0.06, "#38BDF8"],
+              [0.18, "#475569"],
+              [0.3, "#94A3B8"],
+              [0.42, "#C8A97E"],
+            ].map(([by, col], lIdx) => (
+              <mesh key={lIdx} position={[0, by as number, 0]} castShadow>
+                <boxGeometry args={[0.72, 0.1, 0.62]} />
+                <meshStandardMaterial color={col as string} roughness={0.85} />
+              </mesh>
+            ))}
+            {/* Bundle Wrapper Strap */}
+            <mesh position={[0, 0.24, 0]}>
+              <boxGeometry args={[0.74, 0.48, 0.1]} />
+              <meshStandardMaterial color="#0F172A" roughness={0.5} />
+            </mesh>
+          </group>
+        ))}
 
-        <Html position={[0, 3.5, 0]} center distanceFactor={16}>
+        {/* MIDDLE RACK (y = 1.49): Translucent 20L Chemical Jerrycans (Snow Foam & pH Shampoo) */}
+        <ChemicalJerrycan
+          position={[0, 1.49, -1.05]}
+          liquidColor="#38BDF8"
+          emissiveColor="#0284C7"
+          percent={snowPct}
+        />
+        <ChemicalJerrycan
+          position={[0, 1.49, -0.45]}
+          liquidColor="#38BDF8"
+          emissiveColor="#0284C7"
+          percent={snowPct}
+        />
+        <ChemicalJerrycan
+          position={[0, 1.49, 0.45]}
+          liquidColor="#F59E0B"
+          emissiveColor="#D97706"
+          percent={shampooPct}
+        />
+        <ChemicalJerrycan
+          position={[0, 1.49, 1.05]}
+          liquidColor="#F59E0B"
+          emissiveColor="#D97706"
+          percent={shampooPct}
+        />
+
+        {/* UPPER RACK (y = 2.39): Sealed Rectangular Kits for Ceramic Coat Kits */}
+        {[-0.85, 0.05, 0.92].map((kz, kIdx) => (
+          <group key={kIdx} position={[0, 2.39, kz]}>
+            {/* Subtle Pulsing Red Emissive Outline Frame when percent < 20 */}
+            {ceramicLow && (
+              <mesh position={[0, 0.2, 0]}>
+                <boxGeometry args={[0.8, 0.42, 0.62]} />
+                <meshStandardMaterial
+                  ref={kIdx === 0 ? ceramicGlowRef : undefined}
+                  color="#EF4444"
+                  emissive="#EF4444"
+                  emissiveIntensity={0.85}
+                  transparent
+                  opacity={0.32}
+                />
+              </mesh>
+            )}
+            <mesh position={[0, 0.2, 0]} castShadow>
+              <boxGeometry args={[0.72, 0.34, 0.54]} />
+              <meshPhysicalMaterial
+                color="#0F172A"
+                clearcoat={1}
+                roughness={0.25}
+                metalness={0.45}
+              />
+            </mesh>
+            {/* Champagne-Gold Tamper Seal Tape */}
+            <mesh position={[0, 0.375, 0]}>
+              <boxGeometry args={[0.73, 0.02, 0.14]} />
+              <meshStandardMaterial
+                color="#C8A97E"
+                metalness={0.8}
+                roughness={0.25}
+              />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Crisp Front Shelf Labels Facing Interior Floor (-X) */}
+        <Html position={[-0.78, 2.36, 0.05]} center distanceFactor={14}>
+          <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#F5F5F7] uppercase">
+            CERAMIC KITS · {ceramicPct}%
+          </div>
+        </Html>
+        <Html position={[-0.78, 1.46, -0.75]} center distanceFactor={14}>
+          <div className="pointer-events-none whitespace-nowrap border border-cyan-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-cyan-300 uppercase">
+            SNOW FOAM 20L · {snowPct}%
+          </div>
+        </Html>
+        <Html position={[-0.78, 1.46, 0.75]} center distanceFactor={14}>
+          <div className="pointer-events-none whitespace-nowrap border border-amber-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-amber-300 uppercase">
+            pH SHAMPOO 20L · {shampooPct}%
+          </div>
+        </Html>
+        <Html position={[-0.78, 0.56, 0.0]} center distanceFactor={14}>
+          <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#C8A97E] uppercase">
+            MICROFIBER PACKS · {microItem?.percent ?? 74}%
+          </div>
+        </Html>
+
+        {/* Compact Status Header Above Rack */}
+        <Html position={[0, 3.38, 0]} center distanceFactor={16}>
           <div
-            className={`pointer-events-none w-36 border px-2.5 py-1.5 backdrop-blur-md transition-colors ${
+            className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 font-mono text-[8px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
               stockOpen
-                ? "border-[#C8A97E] bg-[#0B0D10]/95"
+                ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
                 : isStockHovered
-                  ? "border-[#C8A97E]/80 bg-[#0B0D10]/90"
-                  : lowStockExists
-                    ? "border-rose-500/70 bg-[#0B0D10]/90"
-                    : "border-[#2A2E35] bg-[#0B0D10]/90"
+                  ? "border-[#C8A97E]/80 bg-[#0B0D10]/90 text-[#F5F5F7]"
+                  : lowStockCount > 0
+                    ? "border-rose-500/70 bg-[#0B0D10]/90 text-rose-300"
+                    : "border-[#2A2E35] bg-[#0B0D10]/90 text-[#F5F5F7]"
             }`}
           >
-            <div className="flex items-center justify-between font-mono text-[8px] font-bold tracking-wider uppercase">
-              <span className="text-[#F5F5F7]">STOCKROOM</span>
-              {lowStockExists && <span className="text-rose-400">REORDER</span>}
-            </div>
-            <div className="mt-1 space-y-1">
-              {stock.slice(0, 4).map((s) => {
-                const low = s.percent < s.reorderThreshold;
-                return (
-                  <div key={s.id} className="h-1 w-full bg-[#1E293B]">
-                    <div
-                      className={`h-full ${low ? "bg-rose-500" : "bg-[#C8A97E]"}`}
-                      style={{ width: `${Math.max(8, s.percent)}%` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                lowStockCount > 0
+                  ? "bg-rose-500 animate-pulse"
+                  : "bg-emerald-400"
+              }`}
+            />
+            <span>
+              {lowStockCount > 0
+                ? `STOCKROOM • ${lowStockCount} REORDER`
+                : "STOCKROOM • OPTIMAL"}
+            </span>
           </div>
         </Html>
       </group>
@@ -3031,6 +3232,8 @@ export default function FactoryControlTower({
     null
   );
   const [stockPanelOpen, setStockPanelOpen] = useState<boolean>(false);
+  const [draftReorderOpen, setDraftReorderOpen] = useState<boolean>(false);
+  const [reorderSent, setReorderSent] = useState<boolean>(false);
   const [autoTour, setAutoTour] = useState<boolean>(false);
   const [lightingMode, setLightingMode] = useState<LightingShiftMode>("night");
   const [cameraPosition, setCameraPosition] = useState<
@@ -3113,6 +3316,15 @@ export default function FactoryControlTower({
   const lowStockCount = stock.filter(
     (s) => s.percent < s.reorderThreshold
   ).length;
+  const lowStockItems = stock.filter((s) => s.percent < s.reorderThreshold);
+  const reorderCandidates =
+    lowStockItems.length > 0
+      ? lowStockItems
+      : stock.slice().sort((a, b) => a.percent - b.percent).slice(0, 1);
+  const totalRestockEstimateInr = reorderCandidates.reduce(
+    (sum, item) => sum + getStockExecutiveMetrics(item).restockCostInr,
+    0
+  );
 
   return (
     <section
@@ -3339,11 +3551,11 @@ export default function FactoryControlTower({
 
           {/* Click-to-Inspect Glass Side-Card: Stockroom Inventory */}
           {stockPanelOpen && (
-            <div className="absolute top-4 right-4 z-20 w-[calc(100%-2rem)] max-w-xs border border-[#C8A97E]/60 bg-[#14171D]/88 p-4 shadow-2xl backdrop-blur-xl sm:w-80">
+            <div className="absolute top-4 right-4 z-20 w-[calc(100%-2rem)] max-w-sm border border-[#C8A97E]/60 bg-[#14171D]/90 p-4 shadow-2xl backdrop-blur-xl sm:w-96">
               <div className="flex items-start justify-between gap-2 border-b border-[#2A2E35] pb-3">
                 <div>
                   <span className="font-mono text-[10px] tracking-[0.2em] text-[#C8A97E] uppercase">
-                    {"STOCKROOM // CONSUMABLES"}
+                    {"STOCKROOM // EXECUTIVE TELEMETRY"}
                   </span>
                   <h3 className="mt-1 font-display text-2xl font-bold text-[#F5F5F7]">
                     LIVE SUPPLY LEVELS
@@ -3351,7 +3563,11 @@ export default function FactoryControlTower({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStockPanelOpen(false)}
+                  onClick={() => {
+                    setStockPanelOpen(false);
+                    setDraftReorderOpen(false);
+                    setReorderSent(false);
+                  }}
                   aria-label="Close stockroom panel"
                   className="cursor-pointer border border-[#2A2E35] bg-[#0B0D10] p-1 text-[#94A3B8] hover:border-[#C8A97E] hover:text-[#F5F5F7]"
                 >
@@ -3362,6 +3578,13 @@ export default function FactoryControlTower({
               <div className="mt-3 space-y-3">
                 {stock.map((item) => {
                   const needsReorder = item.percent < item.reorderThreshold;
+                  const meta = getStockExecutiveMetrics(item);
+                  const daysLeft = Math.max(
+                    1,
+                    Math.round(item.percent / meta.avgDailyBurnPct)
+                  );
+                  const hasVariance = item.percent <= meta.expectedPct - 12;
+
                   return (
                     <div key={item.id} className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-xs">
@@ -3369,6 +3592,11 @@ export default function FactoryControlTower({
                           {item.name}
                         </span>
                         <div className="flex items-center gap-1.5">
+                          {hasVariance && (
+                            <span className="border border-amber-500/50 bg-amber-950/40 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300 uppercase">
+                              Variance
+                            </span>
+                          )}
                           {needsReorder && (
                             <span className="border border-rose-500/60 bg-rose-950/50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-rose-300 uppercase">
                               Reorder
@@ -3391,12 +3619,101 @@ export default function FactoryControlTower({
                           style={{ width: `${Math.max(4, item.percent)}%` }}
                         />
                       </div>
-                      <div className="font-mono text-[9px] text-[#94A3B8]">
-                        {item.unitLabel} · {item.category}
+                      <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[9px] text-[#94A3B8]">
+                        <span>
+                          {item.unitLabel} · ~{daysLeft} days left
+                        </span>
+                        <span className="text-[#C8A97E]">
+                          {formatInr(meta.costPerWashInr)}/wash
+                        </span>
                       </div>
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Draft Reorder Preview Panel */}
+              {draftReorderOpen && (
+                <div className="mt-3.5 border border-[#C8A97E]/45 bg-[#0B0D10]/90 p-3">
+                  <div className="flex items-center justify-between border-b border-[#2A2E35] pb-2">
+                    <span className="font-mono text-[9px] font-bold tracking-wider text-[#C8A97E] uppercase">
+                      Purchase Order Preview
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDraftReorderOpen(false)}
+                      className="cursor-pointer font-mono text-[9px] text-[#94A3B8] hover:text-[#F5F5F7]"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {reorderCandidates.map((cand) => {
+                      const cMeta = getStockExecutiveMetrics(cand);
+                      return (
+                        <div
+                          key={cand.id}
+                          className="flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <div>
+                            <div className="font-semibold text-[#F5F5F7]">
+                              {cand.name}
+                            </div>
+                            <div className="font-mono text-[9px] text-[#94A3B8]">
+                              Qty: {cMeta.recommendedQty}
+                            </div>
+                          </div>
+                          <span className="font-mono font-semibold text-[#C8A97E]">
+                            {formatInr(cMeta.restockCostInr)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-[#2A2E35] pt-2 font-mono text-[10px]">
+                    <span className="text-[#94A3B8]">Est. Restock Total</span>
+                    <span className="font-bold text-[#F5F5F7]">
+                      {formatInr(totalRestockEstimateInr)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReorderSent(true)}
+                    className={`mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 border py-1.5 font-mono text-[10px] font-bold uppercase transition-colors ${
+                      reorderSent
+                        ? "border-emerald-500/60 bg-emerald-950/40 text-emerald-300"
+                        : "border-[#C8A97E] bg-[#C8A97E] text-[#0B0D10] hover:bg-[#D9BC93]"
+                    }`}
+                  >
+                    {reorderSent ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>PO Draft Logged for Vendor</span>
+                      </>
+                    ) : (
+                      <span>Confirm Reorder Draft</span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Bottom Action: Draft Reorder */}
+              <div className="mt-4 border-t border-[#2A2E35] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReorderSent(false);
+                    setDraftReorderOpen((v) => !v);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E]/70 bg-[#0B0D10] py-2 font-mono text-[10px] font-bold tracking-[0.14em] text-[#C8A97E] uppercase transition-colors hover:bg-[#C8A97E] hover:text-[#0B0D10]"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>
+                    {draftReorderOpen
+                      ? "Close Reorder Preview"
+                      : `Draft Reorder (${reorderCandidates.length})`}
+                  </span>
+                </button>
               </div>
             </div>
           )}
