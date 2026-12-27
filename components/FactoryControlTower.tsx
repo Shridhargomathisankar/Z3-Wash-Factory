@@ -22,7 +22,6 @@ import {
   AlertTriangle,
   Boxes,
   CarFront,
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -37,6 +36,7 @@ import {
   X,
 } from "lucide-react";
 import { StockItem, formatInr } from "@/data/mockData";
+import StockReorderBillModal from "@/components/StockReorderBillModal";
 
 export interface ControlTowerBay {
   bayNumber: string;
@@ -3232,8 +3232,7 @@ export default function FactoryControlTower({
     null
   );
   const [stockPanelOpen, setStockPanelOpen] = useState<boolean>(false);
-  const [draftReorderOpen, setDraftReorderOpen] = useState<boolean>(false);
-  const [reorderSent, setReorderSent] = useState<boolean>(false);
+  const [reorderModalOpen, setReorderModalOpen] = useState<boolean>(false);
   const [autoTour, setAutoTour] = useState<boolean>(false);
   const [lightingMode, setLightingMode] = useState<LightingShiftMode>("night");
   const [cameraPosition, setCameraPosition] = useState<
@@ -3316,15 +3315,7 @@ export default function FactoryControlTower({
   const lowStockCount = stock.filter(
     (s) => s.percent < s.reorderThreshold
   ).length;
-  const lowStockItems = stock.filter((s) => s.percent < s.reorderThreshold);
-  const reorderCandidates =
-    lowStockItems.length > 0
-      ? lowStockItems
-      : stock.slice().sort((a, b) => a.percent - b.percent).slice(0, 1);
-  const totalRestockEstimateInr = reorderCandidates.reduce(
-    (sum, item) => sum + getStockExecutiveMetrics(item).restockCostInr,
-    0
-  );
+  const urgentOrWatchlistCount = stock.filter((s) => s.percent < 35).length;
 
   return (
     <section
@@ -3563,11 +3554,7 @@ export default function FactoryControlTower({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStockPanelOpen(false);
-                    setDraftReorderOpen(false);
-                    setReorderSent(false);
-                  }}
+                  onClick={() => setStockPanelOpen(false)}
                   aria-label="Close stockroom panel"
                   className="cursor-pointer border border-[#2A2E35] bg-[#0B0D10] p-1 text-[#94A3B8] hover:border-[#C8A97E] hover:text-[#F5F5F7]"
                 >
@@ -3632,86 +3619,16 @@ export default function FactoryControlTower({
                 })}
               </div>
 
-              {/* Draft Reorder Preview Panel */}
-              {draftReorderOpen && (
-                <div className="mt-3.5 border border-[#C8A97E]/45 bg-[#0B0D10]/90 p-3">
-                  <div className="flex items-center justify-between border-b border-[#2A2E35] pb-2">
-                    <span className="font-mono text-[9px] font-bold tracking-wider text-[#C8A97E] uppercase">
-                      Purchase Order Preview
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDraftReorderOpen(false)}
-                      className="cursor-pointer font-mono text-[9px] text-[#94A3B8] hover:text-[#F5F5F7]"
-                    >
-                      Hide
-                    </button>
-                  </div>
-                  <div className="mt-2 space-y-2">
-                    {reorderCandidates.map((cand) => {
-                      const cMeta = getStockExecutiveMetrics(cand);
-                      return (
-                        <div
-                          key={cand.id}
-                          className="flex items-center justify-between gap-2 text-[11px]"
-                        >
-                          <div>
-                            <div className="font-semibold text-[#F5F5F7]">
-                              {cand.name}
-                            </div>
-                            <div className="font-mono text-[9px] text-[#94A3B8]">
-                              Qty: {cMeta.recommendedQty}
-                            </div>
-                          </div>
-                          <span className="font-mono font-semibold text-[#C8A97E]">
-                            {formatInr(cMeta.restockCostInr)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-[#2A2E35] pt-2 font-mono text-[10px]">
-                    <span className="text-[#94A3B8]">Est. Restock Total</span>
-                    <span className="font-bold text-[#F5F5F7]">
-                      {formatInr(totalRestockEstimateInr)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setReorderSent(true)}
-                    className={`mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 border py-1.5 font-mono text-[10px] font-bold uppercase transition-colors ${
-                      reorderSent
-                        ? "border-emerald-500/60 bg-emerald-950/40 text-emerald-300"
-                        : "border-[#C8A97E] bg-[#C8A97E] text-[#0B0D10] hover:bg-[#D9BC93]"
-                    }`}
-                  >
-                    {reorderSent ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>PO Draft Logged for Vendor</span>
-                      </>
-                    ) : (
-                      <span>Confirm Reorder Draft</span>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {/* Bottom Action: Draft Reorder */}
+              {/* Bottom Action: Open Full Automated Refill & Purchase Order Modal */}
               <div className="mt-4 border-t border-[#2A2E35] pt-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setReorderSent(false);
-                    setDraftReorderOpen((v) => !v);
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E]/70 bg-[#0B0D10] py-2 font-mono text-[10px] font-bold tracking-[0.14em] text-[#C8A97E] uppercase transition-colors hover:bg-[#C8A97E] hover:text-[#0B0D10]"
+                  onClick={() => setReorderModalOpen(true)}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 border border-[#C8A97E]/80 bg-[#C8A97E] py-2.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#0B0D10] uppercase transition-colors hover:bg-[#D9BC93]"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   <span>
-                    {draftReorderOpen
-                      ? "Close Reorder Preview"
-                      : `Draft Reorder (${reorderCandidates.length})`}
+                    Draft Reorder PO ({Math.max(1, urgentOrWatchlistCount)} Items)
                   </span>
                 </button>
               </div>
@@ -3795,6 +3712,14 @@ export default function FactoryControlTower({
           </div>
         </div>
       </div>
+
+      {/* Automated Refill & Purchase Order (PO) Generator Modal */}
+      <StockReorderBillModal
+        key={reorderModalOpen ? "po-open" : "po-closed"}
+        isOpen={reorderModalOpen}
+        onClose={() => setReorderModalOpen(false)}
+        stock={stock}
+      />
     </section>
   );
 }

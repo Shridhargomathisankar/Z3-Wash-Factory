@@ -152,3 +152,27 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #C8A97E;
 }
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #z3-po-printable,
+  #z3-po-printable * {
+    visibility: visible !important;
+  }
+  #z3-po-printable {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 28px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+    z-index: 99999 !important;
+  }
+}
