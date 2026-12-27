@@ -1334,6 +1334,7 @@ function EntryGateSystem({
   bay1Occupied,
   bay1WorldZRef,
   entryTurnBlockingRef,
+  isModalOpen,
 }: {
   demoActive?: boolean;
   demoPhaseIndex?: number;
@@ -1346,6 +1347,7 @@ function EntryGateSystem({
   bay1Occupied: boolean;
   bay1WorldZRef: React.MutableRefObject<number>;
   entryTurnBlockingRef: React.MutableRefObject<boolean>;
+  isModalOpen: boolean;
 }) {
   const approachCarRef = useRef<THREE.Group>(null);
   const barrierArmRef = useRef<THREE.Group>(null);
@@ -1570,20 +1572,22 @@ function EntryGateSystem({
 
         {/* Live Queue & Wait Readout Pill Above ANPR Gate */}
         <group ref={badgeRef} position={[0, 4.45, 0]}>
-          <Html center distanceFactor={16}>
-            <div
-              className={`pointer-events-none inline-flex items-center gap-2 whitespace-nowrap border px-2.5 py-0.5 font-mono text-[8px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
-                isHovered
-                  ? "border-cyan-300 bg-[#0B0D10]/95 text-cyan-200"
-                  : "border-cyan-400/50 bg-[#0B0D10]/85 text-cyan-300"
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span>
-                ANPR GATE • QUEUE: {queueCount} • AVG WAIT: {avgWaitMinutes}m
-              </span>
-            </div>
-          </Html>
+          {!isModalOpen && (
+            <Html center distanceFactor={16} zIndexRange={[10, 0]}>
+              <div
+                className={`pointer-events-none inline-flex items-center gap-2 whitespace-nowrap border px-2.5 py-0.5 font-mono text-[8px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
+                  isHovered
+                    ? "border-cyan-300 bg-[#0B0D10]/95 text-cyan-200"
+                    : "border-cyan-400/50 bg-[#0B0D10]/85 text-cyan-300"
+                }`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                <span>
+                  ANPR GATE • QUEUE: {queueCount} • AVG WAIT: {avgWaitMinutes}m
+                </span>
+              </div>
+            </Html>
+          )}
         </group>
       </group>
 
@@ -1613,6 +1617,7 @@ function AutomaticCarWashBay({
   onHoverChange,
   onSelectBay,
   bay1WorldZRef,
+  isModalOpen,
 }: {
   bay: ControlTowerBay;
   bx: number;
@@ -1622,6 +1627,7 @@ function AutomaticCarWashBay({
   onHoverChange: (hovered: boolean) => void;
   onSelectBay: (bayNumber: string) => void;
   bay1WorldZRef: React.MutableRefObject<number>;
+  isModalOpen: boolean;
 }) {
   const carRef = useRef<THREE.Group>(null);
   const leftBrushRef = useRef<THREE.Mesh>(null);
@@ -1773,16 +1779,19 @@ function AutomaticCarWashBay({
         <boxGeometry args={[3.9, 0.012, 0.16]} />
         <meshStandardMaterial color="#EAB308" roughness={0.45} />
       </mesh>
-      <Html
-        position={[0, 0.032, 4.18]}
-        transform
-        rotation={[-Math.PI / 2, 0, 0]}
-        distanceFactor={12}
-      >
-        <div className="pointer-events-none select-none whitespace-nowrap font-mono text-[8px] font-bold tracking-[0.2em] text-amber-400/90 uppercase">
-          STOP / WAIT HERE
-        </div>
-      </Html>
+      {!isModalOpen && (
+        <Html
+          position={[0, 0.032, 4.18]}
+          transform
+          rotation={[-Math.PI / 2, 0, 0]}
+          distanceFactor={12}
+          zIndexRange={[10, 0]}
+        >
+          <div className="pointer-events-none select-none whitespace-nowrap font-mono text-[8px] font-bold tracking-[0.2em] text-amber-400/90 uppercase">
+            STOP / WAIT HERE
+          </div>
+        </Html>
+      )}
 
       {/* Animated Translucent Puddle Ripples */}
       <group
@@ -1811,16 +1820,19 @@ function AutomaticCarWashBay({
       </group>
 
       {/* Painted Floor Number */}
-      <Html
-        position={[0, 0.03, 2.95]}
-        transform
-        rotation={[-Math.PI / 2, 0, 0]}
-        distanceFactor={12}
-      >
-        <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#38BDF8]/65">
-          {BAY_SHORT_NUMBERS[bay.bayNumber]}
-        </div>
-      </Html>
+      {!isModalOpen && (
+        <Html
+          position={[0, 0.03, 2.95]}
+          transform
+          rotation={[-Math.PI / 2, 0, 0]}
+          distanceFactor={12}
+          zIndexRange={[10, 0]}
+        >
+          <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#38BDF8]/65">
+            {BAY_SHORT_NUMBERS[bay.bayNumber]}
+          </div>
+        </Html>
+      )}
 
       {/* Yellow & Blue Automatic Gantry Car Wash Machine */}
       <group position={[0, 0, gantryLocalZ]}>
@@ -1935,6 +1947,7 @@ function RedServiceCanopyBay({
   lightingMode,
   onHoverChange,
   onSelectBay,
+  isModalOpen,
 }: {
   bay: ControlTowerBay;
   bx: number;
@@ -1944,6 +1957,7 @@ function RedServiceCanopyBay({
   lightingMode: LightingShiftMode;
   onHoverChange: (hovered: boolean) => void;
   onSelectBay: (bayNumber: string) => void;
+  isModalOpen: boolean;
 }) {
   const paintColor = INDIAN_CAR_PAINTS[bay.bayNumber] ?? "#1D3B6E";
   const borderColor = isSelected
@@ -1994,16 +2008,19 @@ function RedServiceCanopyBay({
         />
       </mesh>
 
-      <Html
-        position={[0, 0.03, 2.95]}
-        transform
-        rotation={[-Math.PI / 2, 0, 0]}
-        distanceFactor={12}
-      >
-        <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#94A3B8]/55">
-          {BAY_SHORT_NUMBERS[bay.bayNumber]}
-        </div>
-      </Html>
+      {!isModalOpen && (
+        <Html
+          position={[0, 0.03, 2.95]}
+          transform
+          rotation={[-Math.PI / 2, 0, 0]}
+          distanceFactor={12}
+          zIndexRange={[10, 0]}
+        >
+          <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#94A3B8]/55">
+            {BAY_SHORT_NUMBERS[bay.bayNumber]}
+          </div>
+        </Html>
+      )}
 
       <group position={[0, 0, -0.2]}>
         {[-1.85, 1.85].map((cx, idx) => (
@@ -2124,6 +2141,7 @@ function DetailingPolishBay({
   lightingMode,
   onHoverChange,
   onSelectBay,
+  isModalOpen,
 }: {
   bay: ControlTowerBay;
   bx: number;
@@ -2132,6 +2150,7 @@ function DetailingPolishBay({
   lightingMode: LightingShiftMode;
   onHoverChange: (hovered: boolean) => void;
   onSelectBay: (bayNumber: string) => void;
+  isModalOpen: boolean;
 }) {
   const qcRingRef = useRef<THREE.MeshStandardMaterial>(null);
 
@@ -2210,16 +2229,19 @@ function DetailingPolishBay({
         </mesh>
       )}
 
-      <Html
-        position={[0, 0.03, 2.95]}
-        transform
-        rotation={[-Math.PI / 2, 0, 0]}
-        distanceFactor={12}
-      >
-        <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#C8A97E]/70">
-          04
-        </div>
-      </Html>
+      {!isModalOpen && (
+        <Html
+          position={[0, 0.03, 2.95]}
+          transform
+          rotation={[-Math.PI / 2, 0, 0]}
+          distanceFactor={12}
+          zIndexRange={[10, 0]}
+        >
+          <div className="pointer-events-none select-none font-display text-2xl font-extrabold tracking-widest text-[#C8A97E]/70">
+            04
+          </div>
+        </Html>
+      )}
 
       {/* Light-Industrial Partition Wall */}
       <mesh position={[2.18, 1.55, -0.3]} castShadow receiveShadow>
@@ -2440,12 +2462,14 @@ function StockroomAndShowroom({
   isStockHovered,
   onStockHoverChange,
   onSelectStockroom,
+  isModalOpen,
 }: {
   stock: StockItem[];
   stockOpen: boolean;
   isStockHovered: boolean;
   onStockHoverChange: (hovered: boolean) => void;
   onSelectStockroom: () => void;
+  isModalOpen: boolean;
 }) {
   const ceramicGlowRef = useRef<THREE.MeshStandardMaterial>(null);
 
@@ -2630,54 +2654,58 @@ function StockroomAndShowroom({
         ))}
 
         {/* Crisp Front Shelf Labels Facing Interior Floor (-X) */}
-        <Html position={[-0.78, 2.36, 0.05]} center distanceFactor={14}>
-          <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#F5F5F7] uppercase">
-            CERAMIC KITS · {ceramicPct}%
-          </div>
-        </Html>
-        <Html position={[-0.78, 1.46, -0.75]} center distanceFactor={14}>
-          <div className="pointer-events-none whitespace-nowrap border border-cyan-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-cyan-300 uppercase">
-            SNOW FOAM 20L · {snowPct}%
-          </div>
-        </Html>
-        <Html position={[-0.78, 1.46, 0.75]} center distanceFactor={14}>
-          <div className="pointer-events-none whitespace-nowrap border border-amber-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-amber-300 uppercase">
-            pH SHAMPOO 20L · {shampooPct}%
-          </div>
-        </Html>
-        <Html position={[-0.78, 0.56, 0.0]} center distanceFactor={14}>
-          <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#C8A97E] uppercase">
-            MICROFIBER PACKS · {microItem?.percent ?? 74}%
-          </div>
-        </Html>
+        {!isModalOpen && (
+          <>
+            <Html position={[-0.78, 2.36, 0.05]} center distanceFactor={14} zIndexRange={[10, 0]}>
+              <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#F5F5F7] uppercase">
+                CERAMIC KITS · {ceramicPct}%
+              </div>
+            </Html>
+            <Html position={[-0.78, 1.46, -0.75]} center distanceFactor={14} zIndexRange={[10, 0]}>
+              <div className="pointer-events-none whitespace-nowrap border border-cyan-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-cyan-300 uppercase">
+                SNOW FOAM 20L · {snowPct}%
+              </div>
+            </Html>
+            <Html position={[-0.78, 1.46, 0.75]} center distanceFactor={14} zIndexRange={[10, 0]}>
+              <div className="pointer-events-none whitespace-nowrap border border-amber-500/40 bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-amber-300 uppercase">
+                pH SHAMPOO 20L · {shampooPct}%
+              </div>
+            </Html>
+            <Html position={[-0.78, 0.56, 0.0]} center distanceFactor={14} zIndexRange={[10, 0]}>
+              <div className="pointer-events-none whitespace-nowrap border border-[#2A2E35] bg-[#0B0D10]/90 px-1.5 py-0.5 font-mono text-[7px] font-bold tracking-wider text-[#C8A97E] uppercase">
+                MICROFIBER PACKS · {microItem?.percent ?? 74}%
+              </div>
+            </Html>
 
-        {/* Compact Status Header Above Rack */}
-        <Html position={[0, 3.38, 0]} center distanceFactor={16}>
-          <div
-            className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 font-mono text-[8px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
-              stockOpen
-                ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
-                : isStockHovered
-                  ? "border-[#C8A97E]/80 bg-[#0B0D10]/90 text-[#F5F5F7]"
-                  : lowStockCount > 0
-                    ? "border-rose-500/70 bg-[#0B0D10]/90 text-rose-300"
-                    : "border-[#2A2E35] bg-[#0B0D10]/90 text-[#F5F5F7]"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                lowStockCount > 0
-                  ? "bg-rose-500 animate-pulse"
-                  : "bg-emerald-400"
-              }`}
-            />
-            <span>
-              {lowStockCount > 0
-                ? `STOCKROOM • ${lowStockCount} REORDER`
-                : "STOCKROOM • OPTIMAL"}
-            </span>
-          </div>
-        </Html>
+            {/* Compact Status Header Above Rack */}
+            <Html position={[0, 3.38, 0]} center distanceFactor={16} zIndexRange={[10, 0]}>
+              <div
+                className={`pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 font-mono text-[8px] font-bold tracking-wider uppercase backdrop-blur-md transition-colors ${
+                  stockOpen
+                    ? "border-[#C8A97E] bg-[#0B0D10]/95 text-[#C8A97E]"
+                    : isStockHovered
+                      ? "border-[#C8A97E]/80 bg-[#0B0D10]/90 text-[#F5F5F7]"
+                      : lowStockCount > 0
+                        ? "border-rose-500/70 bg-[#0B0D10]/90 text-rose-300"
+                        : "border-[#2A2E35] bg-[#0B0D10]/90 text-[#F5F5F7]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    lowStockCount > 0
+                      ? "bg-rose-500 animate-pulse"
+                      : "bg-emerald-400"
+                  }`}
+                />
+                <span>
+                  {lowStockCount > 0
+                    ? `STOCKROOM • ${lowStockCount} REORDER`
+                    : "STOCKROOM • OPTIMAL"}
+                </span>
+              </div>
+            </Html>
+          </>
+        )}
       </group>
 
       {/* Showroom & Number Plate Pickup Desk */}
@@ -2707,11 +2735,13 @@ function StockroomAndShowroom({
           />
         </mesh>
         <pointLight position={[-0.8, 2.6, 0]} intensity={0.9} distance={5} color="#FFF3D6" />
-        <Html position={[0, 2.1, 0]} center distanceFactor={16}>
-          <div className="pointer-events-none whitespace-nowrap border border-[#C8A97E]/60 bg-[#0B0D10]/90 px-2.5 py-0.5 font-mono text-[8px] font-bold tracking-wider text-[#C8A97E] uppercase">
-            SHOWROOM · PLATE PICKUP
-          </div>
-        </Html>
+        {!isModalOpen && (
+          <Html position={[0, 2.1, 0]} center distanceFactor={16} zIndexRange={[10, 0]}>
+            <div className="pointer-events-none whitespace-nowrap border border-[#C8A97E]/60 bg-[#0B0D10]/90 px-2.5 py-0.5 font-mono text-[8px] font-bold tracking-wider text-[#C8A97E] uppercase">
+              SHOWROOM · PLATE PICKUP
+            </div>
+          </Html>
+        )}
 
         <ArticulatedHuman
           gender="female"
@@ -2889,6 +2919,7 @@ function FactoryScene({
   cameraTarget,
   transitionKey,
   onUserInteract,
+  isModalOpen,
 }: {
   bays: ControlTowerBay[];
   stock: StockItem[];
@@ -2910,6 +2941,7 @@ function FactoryScene({
   cameraTarget: [number, number, number];
   transitionKey: number;
   onUserInteract: () => void;
+  isModalOpen: boolean;
 }) {
   const isDay = lightingMode === "day";
 
@@ -3114,6 +3146,7 @@ function FactoryScene({
         bay1Occupied={bay1.occupied}
         bay1WorldZRef={bay1WorldZRef}
         entryTurnBlockingRef={entryTurnBlockingRef}
+        isModalOpen={isModalOpen}
       />
 
       <AutomaticCarWashBay
@@ -3125,6 +3158,7 @@ function FactoryScene({
         onHoverChange={(h) => onHoverBay(h ? "BAY 01" : null)}
         onSelectBay={onSelectBay}
         bay1WorldZRef={bay1WorldZRef}
+        isModalOpen={isModalOpen}
       />
       <RedServiceCanopyBay
         bay={bay2}
@@ -3135,6 +3169,7 @@ function FactoryScene({
         lightingMode={lightingMode}
         onHoverChange={(h) => onHoverBay(h ? "BAY 02" : null)}
         onSelectBay={onSelectBay}
+        isModalOpen={isModalOpen}
       />
       <RedServiceCanopyBay
         bay={bay3}
@@ -3144,6 +3179,7 @@ function FactoryScene({
         lightingMode={lightingMode}
         onHoverChange={(h) => onHoverBay(h ? "BAY 03" : null)}
         onSelectBay={onSelectBay}
+        isModalOpen={isModalOpen}
       />
       <DetailingPolishBay
         bay={bay4}
@@ -3153,6 +3189,7 @@ function FactoryScene({
         lightingMode={lightingMode}
         onHoverChange={(h) => onHoverBay(h ? "BAY 04" : null)}
         onSelectBay={onSelectBay}
+        isModalOpen={isModalOpen}
       />
 
       <StockroomAndShowroom
@@ -3161,6 +3198,7 @@ function FactoryScene({
         isStockHovered={hoveredZone === "stockroom"}
         onStockHoverChange={(h) => onHoverZone(h ? "stockroom" : null)}
         onSelectStockroom={onSelectStockroom}
+        isModalOpen={isModalOpen}
       />
 
       {/* Roaming Staff with Speed-Matched Stride & 2-Second Inspection Pauses */}
@@ -3401,7 +3439,7 @@ export default function FactoryControlTower({
         </div>
 
         {/* 3D Canvas Viewport */}
-        <div className="relative h-[440px] w-full overflow-hidden border border-[#2A2E35]/80 bg-[#0c1220] sm:h-[530px] lg:h-[580px]">
+        <div className="z3-no-print relative h-[440px] w-full overflow-hidden border border-[#2A2E35]/80 bg-[#0c1220] print:hidden sm:h-[530px] lg:h-[580px]">
           <Canvas
             shadows
             dpr={[1, 1.5]}
@@ -3428,6 +3466,7 @@ export default function FactoryControlTower({
               cameraTarget={cameraTarget}
               transitionKey={transitionKey}
               onUserInteract={() => setAutoTour(false)}
+              isModalOpen={reorderModalOpen}
             />
           </Canvas>
 

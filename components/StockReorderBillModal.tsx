@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Check,
@@ -83,7 +84,7 @@ export default function StockReorderBillModal({
   const [copiedPo, setCopiedPo] = useState<boolean>(false);
   const [sentSupplier, setSentSupplier] = useState<boolean>(false);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const urgentItems = stock.filter((item) => item.percent < 20);
   const watchlistItems = stock.filter(
@@ -261,12 +262,12 @@ export default function StockReorderBillModal({
     );
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Automated Stock Refill Purchase Order Generator"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D10]/85 p-3 backdrop-blur-xl sm:p-5"
+      className="fixed inset-0 z-[99999999] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md sm:p-5"
     >
       <div className="relative max-h-[94vh] w-full max-w-6xl overflow-y-auto border border-[#C8A97E]/50 bg-[#14171D] shadow-2xl">
         {/* Top Modal Header */}
@@ -570,6 +571,7 @@ export default function StockReorderBillModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

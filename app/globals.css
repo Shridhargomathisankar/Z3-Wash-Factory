@@ -157,6 +157,11 @@ body {
   body * {
     visibility: hidden !important;
   }
+  canvas,
+  .z3-no-print {
+    display: none !important;
+    visibility: hidden !important;
+  }
   #z3-po-printable,
   #z3-po-printable * {
     visibility: visible !important;
